@@ -1,6 +1,6 @@
 # RetailLens MCP
 
-[English](README.md) | 繁體中文
+[English](README.md) | 繁體中文 · 📊 **[線上閱讀驗證報告](https://minkuanishere.github.io/RetailLens-MCP/report/report.html)**
 
 **驗證 MCP server 加上資料庫權限，能否正確控管 AI 助理可以看到的資料。**
 
@@ -37,7 +37,7 @@ RetailLens 是一套參考實作加驗證工具。AI 助理透過 [Model Context
 
 ![驗證摘要：主張與證據](docs/images/results-summary.png)
 
-> 完整報告 [`report/report.html`](report/report.html) 是單一 HTML 檔，以向主管報告為目的撰寫。GitHub 會把 `.html` 顯示成原始碼，請下載後用瀏覽器開啟，或用 GitHub Pages 發佈。本文的截圖都取自這份報告，執行 `make report` 時會一併更新。
+> 完整報告已發佈在 **[minkuanishere.github.io/RetailLens-MCP/report/report.html](https://minkuanishere.github.io/RetailLens-MCP/report/report.html)**，是以向主管報告為目的撰寫的單頁報告，原始檔為 [`report/report.html`](report/report.html)。本文的截圖都取自這份報告，執行 `make report` 時會一併更新；每次 push 到 `main`，GitHub Pages 也會自動重新發佈。
 
 ---
 
