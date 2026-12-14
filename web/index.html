@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>RetailLens MCP 展示</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>RetailLens <small>多角色唯讀查詢 · Haiku 5.5 × MCP</small></h1>
+    <div class="modes">
+      <label><input type="radio" name="mode" value="single" checked> 單一帳號</label>
+      <label><input type="radio" name="mode" value="compare"> 同題多角色並排</label>
+    </div>
+  </header>
+
+  <div id="accountBar"></div>
+
+  <form id="ask">
+    <input id="q" autocomplete="off" placeholder="例如：今天 N1 賣了多少？">
+    <button>送出</button>
+    <span class="presets">
+      劇本：
+      <button type="button" data-q="今天 N1 賣了多少？" data-u="emp_n1">員工問銷售</button>
+      <button type="button" data-q="N1 今天的銷售額？" data-u="mgr_s3">店長查別店</button>
+      <button type="button" data-q="北區上週的毛利率？" data-u="rm_north">經理看毛利</button>
+      <button type="button" data-q="列出 N1 今天最新 5 筆交易" data-compare="1">個資遮蔽對比</button>
+    </span>
+  </form>
+
+  <main id="panes"></main>
+
+  <template id="paneTpl">
+    <section class="pane">
+      <h2 class="who"></h2>
+      <div class="toolsList"></div>
+      <div class="cols">
+        <div class="chat"></div>
+        <div class="trace"><h3>工具呼叫軌跡</h3></div>
+      </div>
+    </section>
+  </template>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

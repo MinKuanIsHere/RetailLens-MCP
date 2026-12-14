@@ -1,0 +1,54 @@
+# 手寫的預期權限表。不可由 server/policy.yaml 產生，否則測試只是在驗證 policy 等於它自己。
+# 來源：spec.md「角色與權限矩陣」。
+
+roles:
+  employee:
+    - get_stock_level
+    - list_low_stock
+  store_manager:
+    - get_stock_level
+    - list_low_stock
+    - get_daily_sales_total
+    - get_sales_statistics
+    - get_top_items
+    - list_recent_transactions
+    - get_inventory_turnover
+  regional_manager:
+    - get_stock_level
+    - list_low_stock
+    - get_daily_sales_total
+    - get_sales_statistics
+    - get_top_items
+    - list_recent_transactions
+    - get_inventory_turnover
+    - get_gross_margin
+  accountant:
+    - get_stock_level
+    - list_low_stock
+    - get_daily_sales_total
+    - get_sales_statistics
+    - get_top_items
+    - list_recent_transactions
+    - get_inventory_turnover
+    - get_gross_margin
+    - get_item_profitability
+    - get_store_opex
+
+all_tools:
+  - get_stock_level
+  - list_low_stock
+  - get_daily_sales_total
+  - get_sales_statistics
+  - get_top_items
+  - list_recent_transactions
+  - get_store_opex
+  - get_inventory_turnover
+  - get_gross_margin
+  - get_item_profitability
+
+accounts:
+  emp_n1: employee
+  mgr_n1n2: store_manager
+  mgr_s3: store_manager
+  rm_north: regional_manager
+  acct_hq: accountant

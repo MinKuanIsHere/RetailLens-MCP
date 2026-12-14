@@ -1,0 +1,17 @@
+# local environment
+.venv/
+__pycache__/
+.pytest_cache/
+
+# credentials: never commit (the agent uses your local `claude` login, kept in ~/.claude, outside this repo)
+.env
+.env.*
+*.pem
+*.key
+.claude/
+.credentials.json
+
+# runtime output that can contain request data or machine details
+logs/
+tests/eval/results/
+report/junit.xml

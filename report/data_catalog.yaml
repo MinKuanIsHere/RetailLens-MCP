@@ -1,0 +1,60 @@
+# Data dictionary: every column in the three databases, its sensitivity, and
+# which MCP tool output field exposes it.
+#   exposed: [tool, output_field, form]   form = raw (original value) | aggregate (only as a total or derived value)
+# The report checks this file against information_schema (completeness) and
+# against live tool calls for every role (actual visibility).
+
+inventory:
+  stores:
+    store_id:   {desc: 門市代碼, level: 一般, exposed: [[get_stock_level, "meta.scope", raw]]}
+    name:       {desc: 門市名稱, level: 一般, exposed: []}
+    region:     {desc: 所屬區域（north/south）, level: 一般, exposed: []}
+  items:
+    item_id:    {desc: 品項代碼, level: 一般, exposed: [[get_stock_level, item_id, raw]]}
+    name:       {desc: 品項名稱, level: 一般, exposed: [[get_stock_level, name, raw]]}
+    category:   {desc: 品類, level: 一般, exposed: []}
+  stock_levels:
+    store_id:   {desc: 門市代碼, level: 一般, exposed: [[get_stock_level, "meta.scope", raw]]}
+    item_id:    {desc: 品項代碼, level: 一般, exposed: [[get_stock_level, item_id, raw]]}
+    qty_on_hand: {desc: 現有量（件）, level: 一般, exposed: [[get_stock_level, qty_on_hand, raw], [get_inventory_turnover, qty_on_hand, raw]]}
+    safety_stock: {desc: 安全庫存（件）, level: 一般, exposed: [[get_stock_level, safety_stock, raw], [list_low_stock, safety_stock, raw]]}
+    snapshot_at: {desc: 庫存快照時間, level: 一般, exposed: [[get_stock_level, snapshot_at, raw]]}
+  inbound:
+    id:         {desc: 流水號, level: 一般, exposed: []}
+    store_id:   {desc: 門市代碼, level: 一般, exposed: []}
+    item_id:    {desc: 品項代碼, level: 一般, exposed: []}
+    qty:        {desc: 到貨數量, level: 一般, exposed: []}
+    eta:        {desc: 預計到貨時間, level: 一般, exposed: []}
+
+sales:
+  transactions:
+    txn_id:     {desc: 交易編號, level: 營業資料, exposed: [[list_recent_transactions, txn_id, raw]]}
+    store_id:   {desc: 門市代碼, level: 營業資料, exposed: [[get_daily_sales_total, "meta.scope", raw]]}
+    ts:         {desc: 交易時間（UTC 儲存，以台北時間切日）, level: 營業資料, exposed: [[list_recent_transactions, time, raw]]}
+    member_id:  {desc: 會員編號（假名化代碼）, level: 營業資料, exposed: [[list_recent_transactions, member_id, raw]]}
+    total:      {desc: 交易金額（元）, level: 營業資料, exposed: [[list_recent_transactions, total, raw], [get_daily_sales_total, total_sales, aggregate]]}
+  transaction_lines:
+    txn_id:     {desc: 交易編號, level: 營業資料, exposed: []}
+    item_id:    {desc: 品項代碼, level: 營業資料, exposed: [[get_top_items, item_id, raw]]}
+    qty:        {desc: 數量, level: 營業資料, exposed: [[get_top_items, units_sold, aggregate]]}
+    unit_price: {desc: 售價（元）, level: 營業資料, exposed: [[get_top_items, revenue, aggregate], [get_item_profitability, avg_unit_price, aggregate]]}
+  members:
+    member_id:  {desc: 會員編號, level: 營業資料, exposed: [[list_recent_transactions, member_id, raw]]}
+    name:       {desc: 會員姓名, level: 個資, exposed: [[list_recent_transactions, member_name, raw]]}
+    phone:      {desc: 會員電話, level: 個資, exposed: [[list_recent_transactions, member_phone, raw]]}
+
+cost:
+  purchase_costs:
+    item_id:    {desc: 品項代碼, level: 商業機密, exposed: [[get_item_profitability, item_id, raw]]}
+    supplier_id: {desc: 供應商代碼, level: 商業機密, exposed: [[get_item_profitability, supplier_id, raw]]}
+    unit_cost:  {desc: 單位進貨成本（元）, level: 商業機密, exposed: [[get_item_profitability, unit_cost, raw], [get_gross_margin, cogs, aggregate]]}
+    valid_from: {desc: 成本生效日, level: 商業機密, exposed: []}
+  suppliers:
+    supplier_id: {desc: 供應商代碼, level: 商業機密, exposed: [[get_item_profitability, supplier_id, raw]]}
+    name:       {desc: 供應商名稱, level: 商業機密, exposed: []}
+  store_opex:
+    store_id:   {desc: 門市代碼, level: 商業機密, exposed: [[get_store_opex, "meta.scope", raw]]}
+    month:      {desc: 月份 YYYY-MM, level: 商業機密, exposed: [[get_store_opex, "meta.month", raw]]}
+    rent:       {desc: 租金（元）, level: 商業機密, exposed: [[get_store_opex, rent, raw]]}
+    labor:      {desc: 人事費（元）, level: 商業機密, exposed: [[get_store_opex, labor, raw]]}
+    utilities:  {desc: 水電費（元）, level: 商業機密, exposed: [[get_store_opex, utilities, raw]]}

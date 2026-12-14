@@ -1,0 +1,10 @@
+mcp==1.30.0
+fastapi
+uvicorn==0.34.0
+httpx
+pyjwt
+pyyaml
+pytest
+pytest-asyncio
+psycopg[binary]
+playwright

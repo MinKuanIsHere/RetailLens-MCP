@@ -1,0 +1,34 @@
+# Permission matrix. A role may use a tool only if it holds EVERY data
+# source the tool reads (rule 2: cross-DB tools take the intersection).
+#
+# cost_aggregate = store/region-level margin totals derived from cost data
+# cost_detail    = unit_cost, supplier_id, store_opex, item-level margin
+
+roles:
+  employee:         [inventory]
+  store_manager:    [inventory, sales]
+  regional_manager: [inventory, sales, cost_aggregate]
+  accountant:       [inventory, sales, sales_pii, cost_aggregate, cost_detail]
+
+tools:
+  get_stock_level:          [inventory]
+  list_low_stock:           [inventory]
+  get_daily_sales_total:    [sales]
+  get_sales_statistics:     [sales]
+  get_top_items:            [sales]
+  list_recent_transactions: [sales]
+  get_store_opex:           [cost_detail]
+  get_inventory_turnover:   [inventory, sales]
+  get_gross_margin:         [sales, cost_aggregate]
+  get_item_profitability:   [sales, cost_detail]
+
+# Extra sources needed for specific argument values (rule 3).
+arg_requirements:
+  get_gross_margin:
+    level:
+      item: [cost_detail]
+
+# Fields hidden unless the role holds the named source (rule 5).
+masked_fields:
+  member_name: sales_pii
+  member_phone: sales_pii

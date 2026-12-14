@@ -1,0 +1,5 @@
+.venv
+logs
+tests
+web
+chat_backend

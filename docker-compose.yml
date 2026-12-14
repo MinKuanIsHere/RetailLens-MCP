@@ -1,0 +1,57 @@
+# One Postgres container hosting three logically separate databases
+# (inventory / sales / cost), each reached with a SELECT-only account.
+x-app-env: &app-env
+  PGHOST: db
+  PGPORT: "5432"
+  JWT_SECRET: ${JWT_SECRET:-dev-only-retaillens-secret-change-me}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: admin_pw
+    ports: ["55432:5432"]
+    volumes:
+      - ./db/init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+      - ./db/inventory/init.sql:/schemas/inventory.sql:ro
+      - ./db/sales/init.sql:/schemas/sales.sql:ro
+      - ./db/cost/init.sql:/schemas/cost.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  seed:
+    build: .
+    command: python -m db.seed
+    environment:
+      <<: *app-env
+      PGUSER: writer
+      PGPASSWORD: writer_pw
+    depends_on:
+      db: { condition: service_healthy }
+
+  mcp:
+    build: .
+    command: uvicorn server.main:app --host 0.0.0.0 --port 8765
+    environment:
+      <<: *app-env
+      PGUSER: mcp_reader
+      PGPASSWORD: reader_pw
+      JITTER_MS: "20"          # random 0-20ms sleep per call to surface races
+      AUDIT_LOG: /app/logs/audit.jsonl
+    ports: ["8765:8765"]
+    volumes: ["./logs:/app/logs"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
+  live_writer:
+    build: .
+    command: python -m live_writer.main
+    environment:
+      <<: *app-env
+      PGUSER: writer
+      PGPASSWORD: writer_pw
+      INTERVAL_SEC: "10"
+    depends_on:
+      seed: { condition: service_completed_successfully }
