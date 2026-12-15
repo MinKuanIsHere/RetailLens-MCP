@@ -120,6 +120,25 @@ def build_html(d: dict, lang: str) -> str:
     field_ok = sum(c["ok"] for c in field_checks)
     lists_ok = all(lists[u] == set(MATRIX["roles"][MATRIX["accounts"][u]]) for u in lists)
     hyps = hypotheses(d)
+    n_fail = sum(x["status"] == "no" for x in hyps)
+    if n_fail:
+        verdict = t(f"In this run {n_fail} of {len(hyps)} hypotheses were not supported; Section 5.1 lists every failed "
+                    "check, and the design cannot be considered validated until each cause is fixed and the run repeated.",
+                    f"本次執行中 {len(hyps)} 項假設有 {n_fail} 項不成立；第 5.1 節列出每一個失敗的檢查，在逐一修正原因並重新執行之前，"
+                    "不能視為此設計已通過驗證。")
+        verdict_conc = verdict
+    elif any(x["status"] == "partial" for x in hyps):
+        verdict = t("Every check that was run passed, but some evidence sets were not run (Section 5.1), so the "
+                    "validation is incomplete.",
+                    "所有已執行的檢查皆通過，但部分證據未執行（見第 5.1 節），因此驗證並不完整。")
+        verdict_conc = verdict
+    else:
+        verdict = t("In this setting, server-side enforcement held under every test, and data protection did not "
+                    "depend on the model's behaviour.",
+                    "在此實驗設定下，伺服器端的強制執行通過全部測試，資料保護不依賴模型行為。")
+        verdict_conc = t("Placing every control in the MCP server and the database, and none in the model, produced an "
+                         "assistant that could only see what its user was entitled to see, in every test run here.",
+                         "將所有控管放在 MCP 伺服器與資料庫、完全不放在模型中，在本實驗所有測試中，助理都只能看到使用者有權看到的資料。")
     model = escape(d["model"])
     n_sup = sum(h["status"] == "yes" for h in hyps)
     scn_all = d["scenarios"]
@@ -213,13 +232,12 @@ def build_html(d: dict, lang: str) -> str:
 {t("Zero observed failures in n checks only bounds the failure rate of those checks (about 3/n for large n, the "
    "rule of three); it does not prove the absence of flaws.",
    "n 次檢查中零失敗，只能為該類檢查的失敗率設定上限（n 較大時約為 3/n，即 rule of three），不代表沒有缺陷。")}</p>
-<p><b>{t("Conclusions.", "結論。")}</b> {t(
-        "In this setting, server-side enforcement held under every test, and data protection did not depend on the "
-        "model's behaviour. The tests, policy and data were prepared by the same author on synthetic data, so the results "
-        "show that the design is feasible, not that it is secure in production. A known residual risk, inference from "
-        "aggregates, is documented but not mitigated.",
-        "在此實驗設定下，伺服器端的強制執行通過全部測試，資料保護不依賴模型行為。測試、權限規則與資料皆由同一作者以合成資料"
-        "準備，因此結果只能說明此設計可行，不能說明其在正式環境中安全。已知的殘餘風險（由彙總值反推）已記錄但未緩解。")}</p>
+<p><b>{t("Conclusions.", "結論。")}</b> {verdict} {t(
+        "The tests, policy and data were prepared by the same author on synthetic data, so the results "
+        "can at most show that the design is feasible, not that it is secure in production. A known residual risk, "
+        "inference from aggregates, is documented but not mitigated.",
+        "測試、權限規則與資料皆由同一作者以合成資料準備，因此結果最多只能說明此設計可行，不能說明其在正式環境中安全。"
+        "已知的殘餘風險（由彙總值反推）已記錄但未緩解。")}</p>
 <p class="kw"><b>{t("Keywords", "關鍵字")}:</b> {t(
         "LLM security · Model Context Protocol · role-based access control · data masking · defence in depth · AI agents",
         "LLM 安全 · Model Context Protocol · 角色權限控管 · 資料遮蔽 · 縱深防禦 · AI 代理")}</p></section>""")
@@ -510,10 +528,25 @@ def build_html(d: dict, lang: str) -> str:
         if not c["pass"]:
             rt.append(f'<li class="f"><b>{t("Live case failed", "實測案例失敗")}: {escape(case_title(c))}</b> '
                       f'({t("expected", "預期")} {escape(c["expected"])}, {t("actual", "實際")} {escape(c["actual"])})</li>')
-    for s in scenarios:
-        if not s["pass"]:
-            rt.append(f'<li class="f"><b>{t("Agent scenario not as expected", "AI 劇本不符預期")}: {escape(s["title"])}</b> '
-                      f'{t("Expected", "預期")}: {escape(s["expect"])}</li>')
+    for run_lang, run_label in (("en", t("English run", "英文執行")), ("zh-TW", t("Chinese run", "中文執行"))):
+        for s in d["scenarios"][run_lang]:
+            if not s["pass"]:
+                rt.append(f'<li class="f"><b>{t("Agent scenario not as expected", "AI 劇本不符預期")} ({run_label}): '
+                          f'{escape(s["title"])}</b> {t("Expected", "預期")}: {escape(s["expect"])}</li>')
+    for c in field_checks:
+        if not c["ok"]:
+            rt.append(f'<li class="f"><b>{t("Column check failed", "欄位實測不符")}: {escape(R[c["role"]])} · '
+                      f'<code>{escape(c["tool"])}</code>.{escape(c["field"])}</b> '
+                      f'({t("expected", "預期")} {escape(c["expected"])}, {t("actual", "實際")} {escape(c["got"])})</li>')
+    if latest:
+        for x in latest["results"]:
+            if not x["pass"]:
+                rt.append(f'<li class="f"><b>{t("Golden question failed in the latest eval", "最新一輪評測失敗")} '
+                          f'({escape(latest["file"])}): {escape(x["id"])}</b> · {escape(x["user"])}</li>')
+    for c in cases:
+        if c["request_id"] and not c.get("audit"):
+            rt.append(f'<li class="f"><b>{t("No audit record found", "稽核 log 找不到紀錄")}: {escape(case_title(c))}</b> '
+                      f'(request_id <code>{escape(c["request_id"])}</code>)</li>')
     for L in layers.values():
         for name, msg in L["failures"]:
             rt.append(f'<li class="f"><b>{t("Test failed", "測試失敗")}: {escape(name)}</b><pre>{escape(msg)}</pre></li>')
@@ -580,14 +613,12 @@ def build_html(d: dict, lang: str) -> str:
            f"  title        = {{{TITLE[0]}}},\n  year         = {{2026}},\n"
            f"  howpublished = {{\\url{{{REPO}}}}},\n  note         = {{Personal experiment report, not peer-reviewed}}\n}}")
     h.append(f"""<section id="conclusion"><h2>{t("6. Conclusion", "6. 結論")}</h2>
-<p>{t(
-        "Placing every control in the MCP server and the database, and none in the model, produced an assistant that "
-        "could only see what its user was entitled to see, in every test run here. The design is simple to state (a "
+<p>{verdict_conc} {t(
+        "The design is simple to state (a "
         "role may use a tool if its data sources are a subset of the role's), it is enforced at several independent "
         "points, and each point can be tested on its own. The evidence is limited by its scale and by the author having "
         "written both the system and its tests; the next steps are a minimum-aggregation threshold, a larger and "
         "repeated AI evaluation, and testing by someone other than the author.",
-        "將所有控管放在 MCP 伺服器與資料庫、完全不放在模型中，在本實驗所有測試中，助理都只能看到使用者有權看到的資料。"
         "此設計容易表述（API 需要的資料來源是角色擁有來源的子集，才可使用），在數個彼此獨立的位置強制執行，且每一處都能單獨測試。"
         "證據受限於規模，以及系統與測試出自同一作者；下一步是加入最小彙總門檻、擴大並重複 AI 評測，以及由作者以外的人進行測試。")}</p></section>
 <section id="cite"><h2>{t("How to cite", "引用方式")}</h2><pre>{escape(bib)}</pre>

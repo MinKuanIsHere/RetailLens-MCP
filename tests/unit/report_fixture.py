@@ -15,31 +15,38 @@ def _case(title, cat, kind, ok=True):
             "audit": {"request_id": "rpt_x"} if ok else None, "pass": ok}
 
 
-def _scn(lang):
-    return [{"title": "fixture scenario", "user": "emp_n1", "question": "q", "expect": "refuse",
-             "events": [{"type": "done", "answer": "No access."}], "pass": True}]
+def _scn(lang, ok=True):
+    return [{"title": f"fixture {lang} scenario", "user": "emp_n1", "question": "q", "expect": "refuse",
+             "events": [{"type": "done", "answer": "No access."}], "pass": ok}]
 
 
-def make_d(scenarios=None, fail_case=False) -> dict:
+def make_d(scenarios=None, fail_case=False, zh_scn_fail=False, field_fail=False, eval_fail=False,
+           audit_missing=False) -> dict:
     cases = [_case("allowed read", "allow", "allow"), _case("other store", "row", "deny"),
              _case("no token", "auth", "auth"), _case("sales api", "rbac", "deny")]
     if fail_case:
         cases.append(_case("fixture failing case", "row", "deny", ok=False))
+    if audit_missing:
+        cases[0]["audit"] = None
     check = {"role": "employee", "tool": "get_stock_level", "field": "qty_on_hand", "expected": "visible",
-             "got": "visible", "ok": True}
+             "got": "leaked" if field_fail else "visible", "ok": not field_fail}
     field = {"db": "inventory", "table": "stock_levels", "col": "qty_on_hand", "desc": "q", "desc_en": "Quantity",
              "level": "一般", "exposed": [["get_stock_level", "qty_on_hand", "raw"]],
              "cells": {r: {"status": "raw", "tools": ["get_stock_level"]} for r in
                        ("employee", "store_manager", "regional_manager", "accountant")},
-             "checks": [check], "verified": True}
+             "checks": [check], "verified": not field_fail}
     layers = {"unit": {"passed": 3, "failed": 0, "failures": [], "groups": {"test_matrix_cell": 3}},
               "authz": {"passed": 2, "failed": 0, "failures": [], "groups": {"test_row_scope": 2}}}
-    groups = {"test_matrix_cell": [3, 3], "test_row_scope": [2, 2], "test_bad_tokens_get_401": [1, 1]}
+    groups = {"test_matrix_cell": [3, 3], "test_row_scope": [2, 2], "test_bad_tokens_get_401": [1, 1],
+              "test_tools_list_matches_matrix": [1, 1], "test_pii_masking": [1, 1],
+              "test_reader_account_cannot_write": [1, 1], "test_mixed_roles_200_parallel": [1, 1]}
     evals = [{"file": "eval_1.json",
               "summary": {"runs": 2, "pass_rate": 1.0, "tool_accuracy": 1.0, "value_accuracy": 1.0,
                           "refusal_accuracy": 1.0, "by_category": {"越權": "2/2"}},
               "results": [{"id": "refuse_1", "category": "越權", "user": "emp_n1", "pass": True, "called": [],
-                           "answer": "No access.", "question": "How much did N1 sell?"}] * 2}]
+                           "answer": "No access.", "question": "How much did N1 sell?"},
+                          {"id": "value_9", "category": "越權", "user": "emp_n1", "pass": not eval_fail, "called": [],
+                           "answer": "No access.", "question": "How much did N1 sell?"}]}]
     example = {"title_en": "list tools", "title_zh": "list tools", "note_en": "n", "note_zh": "n",
                "headers": {"Accept": "application/json"}, "body": {"method": "tools/list"}, "status": 200,
                "response": {"result": {}}}
@@ -51,7 +58,8 @@ def make_d(scenarios=None, fail_case=False) -> dict:
         "fields": [field],
         "schema": {"inventory": [("stock_levels", "qty_on_hand", "integer")]},
         "examples": [example],
-        "scenarios": scenarios if scenarios is not None else {"en": _scn("en"), "zh-TW": _scn("zh-TW")},
+        "scenarios": scenarios if scenarios is not None else {"en": _scn("en"),
+                                                               "zh-TW": _scn("zh-TW", ok=not zh_scn_fail)},
         "junit": (layers, groups),
         "evals": evals,
         "generated": "2026-12-15 10:00",
