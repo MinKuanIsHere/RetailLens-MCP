@@ -31,16 +31,16 @@ test-live:
 eval:
 	$(PY) -m tests.eval.run_eval $(ARGS)
 
-# HTML report built from real runs: pytest (JUnit), live permission cases, agent scenarios, eval history.
+# Bilingual HTML report built from real runs: pytest (JUnit), live permission cases, agent scenarios, eval history.
 report:
 	$(COMPOSE) stop live_writer
 	-$(PY) -m pytest -q -m "not live" --junitxml=report/junit.xml
 	$(COMPOSE) up -d --no-deps live_writer
 	$(PY) -m report.build_report $(ARGS)
 	$(PY) -m report.snapshots
-	@echo "open report/report.html (README images refreshed in docs/images/)"
+	@echo "open report/report.html (EN) and report/report.zh-TW.html (zh); images in docs/images/ and docs/images/zh-TW/"
 
-# Re-screenshot report sections into docs/images/ (set CHROMIUM_PATH to use an existing Chromium).
+# Re-screenshot both reports into docs/images/ and docs/images/zh-TW/ (set CHROMIUM_PATH to use an existing Chromium).
 snapshots:
 	$(PY) -m report.snapshots
 

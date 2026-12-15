@@ -1,4 +1,6 @@
-"""Screenshots key sections of report/report.html into docs/images/ for the README.
+"""Screenshots key sections of both reports for the READMEs:
+report/report.html → docs/images/ (English, default) and
+report/report.zh-TW.html → docs/images/zh-TW/.
 
     python -m report.snapshots
 
@@ -11,37 +13,38 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-REPORT = ROOT / "report" / "report.html"
-OUT = ROOT / "docs" / "images"
+TARGETS = [(ROOT / "report" / "report.html", ROOT / "docs" / "images"),
+           (ROOT / "report" / "report.zh-TW.html", ROOT / "docs" / "images" / "zh-TW")]
 
 # (file name, CSS selector, index among matches)
 SHOTS = [
-    ("architecture.png", "svg.arch", 0),
-    ("results-summary.png", "#summary", 0),
-    ("rbac-enforcement.png", "#arch table", 0),
-    ("api-permissions.png", "#api .scroll", 0),
-    ("field-visibility-sales.png", "#data .scroll", 1),
-    ("field-visibility-cost.png", "#data .scroll", 2),
-    ("agent-forbidden.png", "#agent .scn", 1),
-    ("agent-pii-masked.png", "#agent .scn", 4),
+    ("architecture.png", "#methods figure", 0),
+    ("results-summary.png", "#results table.hyp", 0),
+    ("rbac-enforcement.png", "#methods table.enf", 0),
+    ("api-permissions.png", "#app-b .scroll", 0),
+    ("field-visibility-sales.png", "#app-c .scroll", 1),
+    ("field-visibility-cost.png", "#app-c .scroll", 2),
+    ("agent-forbidden.png", "#app-e .scn", 1),
+    ("agent-pii-masked.png", "#app-e .scn", 4),
 ]
 
 
 async def main():
-    OUT.mkdir(parents=True, exist_ok=True)
     async with async_playwright() as p:
         exe = os.environ.get("CHROMIUM_PATH")
         browser = await p.chromium.launch(**({"executable_path": exe} if exe else {}))
         page = await browser.new_page(viewport={"width": 1320, "height": 900}, device_scale_factor=1.5)
-        await page.goto(REPORT.as_uri())
-        await page.add_style_tag(content="nav{display:none!important}")
-        for name, selector, idx in SHOTS:
-            loc = page.locator(selector)
-            if await loc.count() <= idx:
-                print(f"skip {name}: {selector}[{idx}] not found")
-                continue
-            await loc.nth(idx).screenshot(path=str(OUT / name))
-            print(f"wrote docs/images/{name}")
+        for report, out in TARGETS:
+            out.mkdir(parents=True, exist_ok=True)
+            await page.goto(report.as_uri())
+            await page.add_style_tag(content="nav{display:none!important}")
+            for name, selector, idx in SHOTS:
+                loc = page.locator(selector)
+                if await loc.count() <= idx:
+                    print(f"skip {name}: {selector}[{idx}] not found in {report.name}")
+                    continue
+                await loc.nth(idx).screenshot(path=str(out / name))
+                print(f"wrote {(out / name).relative_to(ROOT)}")
         await browser.close()
 
 
