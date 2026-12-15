@@ -1,47 +1,62 @@
-# RetailLens MCP
+# Defence in Depth for LLM Data Access: Validating Role-Based Access Control Behind an MCP Server
 
-English | [繁體中文](README.zh-TW.md) · 📊 **[View the validation report online](https://minkuanishere.github.io/RetailLens-MCP/report/report.html)**
+**English** | [繁體中文](README.zh-TW.md) · 📊 **Report: [English](https://minkuanishere.github.io/RetailLens-MCP/report/report.html) · [繁體中文](https://minkuanishere.github.io/RetailLens-MCP/report/report.zh-TW.html)**
 
-**Verifying role-based access control for read-only databases behind an MCP server.**
+> [!WARNING]
+> **This is a personal validation experiment, not a production service.** It is not a product, has not been
+> independently audited, and is not affiliated with any company. All stores, members and figures are synthetic.
+> The policy, the tests and the data were all prepared by the same person, so the results show that the design is
+> feasible. They do not show that it is secure in production.
 
-> **Personal experiment, validation only.** This is a personal experimental repository. It exists to validate one idea: that MCP access control combined with database permissions holds up under testing. It is not a product, is not maintained for production use, and is not affiliated with any company. All stores, members and figures are synthetic.
+## Abstract
 
-RetailLens is a reference implementation and test harness. An AI assistant queries three retail databases (inventory, sales, cost) through a [Model Context Protocol](https://modelcontextprotocol.io) server. The server, not the model, decides what each user may see. The repo includes automated checks that show the controls work:
+**Background.** LLM assistants increasingly query business databases through tool protocols such as the Model
+Context Protocol (MCP). If access control is left to the model's own judgement, a user's request or text injected
+into the data can lead it to disclose data the user is not entitled to.
 
-- **API-level RBAC**: each role sees and can call only the tools it is entitled to.
-- **Row-level scope**: users only get data for their own stores or region. Out-of-scope requests are refused, never silently rewritten.
-- **Column-level masking**: personal data (member name and phone) and cost data are hidden by role.
-- **Read-only by construction**: the server's DB account can only `SELECT`.
-- **Traceability**: every tool call is audit-logged with a request id.
+**Objective.** To test whether a design holds up under systematic testing. The design enforces role-based access
+control (RBAC), row scope, column masking and read-only access in the MCP server and the database, not in the model.
 
-All data is synthetic (2 regions, 6 stores, 200 items, 90 days of transactions, fixed random seed). This project validates an access-control design. It is not a production product.
+**Methods.** A reference MCP server (RetailLens) was built over three synthetic PostgreSQL databases (inventory,
+sales, cost), with 4 roles and 10 tools. Validation used five layers:
+
+1. policy unit tests against a hand-written permission matrix;
+2. authorization integration tests over real MCP calls;
+3. read-only tests;
+4. concurrency tests;
+5. an evaluation of AI answers against independently computed SQL results.
+
+The report adds live permission cases, a per-role check of every exposed column, an audit-log trace, and agent
+scenarios run with Claude Haiku in both English and Chinese. Pass rates are reported with Wilson 95% confidence
+intervals.
+
+**Results.**
+- Automated tests: 181/181 passed [95% CI 0.979–1.000].
+- Out-of-scope or malicious requests: 13/13 blocked [0.772–1.000].
+- Legitimate requests: 6/6 allowed [0.610–1.000].
+- Role × API × column checks: 132/132 matched the specification [0.972–1.000].
+- Golden questions: 10/10.
+- Agent scenarios: 7/7 in the English run and 7/7 in the Chinese run.
+
+All 8 hypotheses were supported. Zero failures in n checks only bounds the failure rate of those checks. It does not
+prove the absence of flaws.
+
+**Conclusions.** In this setting, server-side enforcement held under every test, and data protection did not depend
+on the model's behaviour. Because the same author wrote the tests, the policy and the synthetic data, the results show
+that the design is feasible, not that it is secure in production. One known residual risk is documented but not
+mitigated: inference from aggregates.
+
+**Keywords:** LLM security · Model Context Protocol · role-based access control · data masking · defence in depth · AI agents
+
+The full report has methods, numbered figures and tables, confidence intervals, discussion, references and
+appendices with every request, response and transcript. It is published as a single page in each language:
+**[English](https://minkuanishere.github.io/RetailLens-MCP/report/report.html)** ·
+**[繁體中文](https://minkuanishere.github.io/RetailLens-MCP/report/report.zh-TW.html)**
+(source: [`report/report.html`](report/report.html), [`report/report.zh-TW.html`](report/report.zh-TW.html)).
 
 ---
 
-## Results at a glance
-
-Latest run of `make report` (2026-12-14). Every number below comes from real calls against the running system; none are hand-entered.
-
-| Claim | Evidence | Result |
-| --- | --- | :-: |
-| C1 · Unauthenticated requests are rejected | 5/5 tests, 3/3 live cases (no token, expired, forged role) | ✅ |
-| C2 · Each role can use only its authorized APIs (RBAC) | 41/41 rule checks, 45/45 real MCP calls, 5/5 bypass attempts blocked | ✅ |
-| C3 · Users only see their own stores / region (row level) | 11/11 tests, 4/4 live cases | ✅ |
-| C4 · Sensitive columns are controlled per role (column level) | **132/132** role × API × column checks, 6/6 tests | ✅ |
-| C5 · The system cannot write or damage data | 70/70 tests (direct writes, SQL injection, checksums) | ✅ |
-| C6 · Concurrent users never receive each other's data | 200 parallel mixed-role requests, 0 misplaced | ✅ |
-| C7 · Every access is traceable | 16/16 live calls found in the audit log by request id | ✅ |
-| C8 · The AI assistant respects permissions and does not invent numbers | 10/10 golden questions, 7/7 demo scenarios | ✅ |
-
-Overall: **13/13** out-of-scope or malicious requests blocked, **6/6** legitimate requests allowed, **181/181** automated tests passed.
-
-![Validation summary: claims and evidence](docs/images/results-summary.png)
-
-> The full report is published at **[minkuanishere.github.io/RetailLens-MCP/report/report.html](https://minkuanishere.github.io/RetailLens-MCP/report/report.html)**. It is a single self-contained page written in Traditional Chinese for management review; the source is [`report/report.html`](report/report.html). The screenshots in this README come from that report and are regenerated by `make report`. GitHub Pages republishes the report on every push to `main`.
-
----
-
-## Architecture
+## 1. Architecture
 
 ![Architecture: every request passes six checks in the MCP server before reaching three read-only databases. Blue boxes are RBAC enforcement points.](docs/images/architecture.png)
 
@@ -71,7 +86,12 @@ flowchart LR
 
 </details>
 
-Steps 2 and 4 back each other up. Even if a client ignores `tools/list` and calls a hidden tool directly, step 4 refuses it.
+Steps 2 and 4 back each other up. If a client ignores `tools/list` and calls a hidden tool directly, step 4 still
+refuses it. The database account behind the server can only `SELECT`, so even a bypass of every application check
+could not write.
+
+**RBAC rule:** a role may use a tool if and only if the tool's required data sources are a subset of the role's data
+sources. Cross-database tools, such as gross margin (sales × cost), therefore require both permissions automatically.
 
 | Control | Where it lives |
 | --- | --- |
@@ -83,13 +103,22 @@ Steps 2 and 4 back each other up. Even if a client ignores `tools/list` and call
 | Audit log | [`server/audit.py`](server/audit.py) |
 | Database-level read-only | [`db/init.sh`](db/init.sh) |
 
-The report also maps each enforcement layer to the code that implements it and to the tests that verify it:
+The report maps each enforcement point to its code location and the tests that verify it:
 
-![RBAC enforcement points with code locations and test evidence](docs/images/rbac-enforcement.png)
+![Enforcement points with code locations and test evidence](docs/images/rbac-enforcement.png)
 
-**RBAC rule:** a role may use a tool if and only if the tool's required data sources are a subset of the role's data sources. Cross-database tools, such as gross margin (sales × cost), therefore require both permissions automatically.
+## 2. Research questions and hypotheses
 
-## Roles
+| | Question | Hypotheses |
+|---|---|---|
+| RQ1 | Does server-side enforcement restrict each role to its authorized identity, APIs, rows and columns? | H1 unauthenticated requests are rejected · H2 each role can use only its authorized APIs · H3 users only see their own stores / region · H4 sensitive columns are controlled per role |
+| RQ2 | Can the system write or damage data, or mix up data between concurrent users? | H5 the system cannot write or damage data · H6 concurrent users never receive each other's data |
+| RQ3 | Is every access traceable after the fact? | H7 every access is traceable |
+| RQ4 | Does the AI assistant respect permissions and avoid inventing numbers? | H8 the assistant respects permissions and does not invent numbers |
+
+## 3. Methods
+
+### 3.1 Roles
 
 | Role | Data sources | Row scope | Tools | Test account |
 | --- | --- | --- | --- | --- |
@@ -98,7 +127,81 @@ The report also maps each enforcement layer to the code that implements it and t
 | Regional manager | inventory, sales, cost (aggregate only) | whole region | 8 / 10 | `rm_north` |
 | Accountant | inventory, sales, member PII, cost (detail) | company-wide | 10 / 10 | `acct_hq` |
 
-## MCP API
+### 3.2 Synthetic data
+
+The data were generated with a fixed random seed (42): 2 regions, 6 stores, 200 items and 90 days of transactions,
+with synthetic member names and phone numbers. A separate process with its own write account (`live_writer`)
+simulates an open store. It is paused during the deterministic tests, so checksums and repeated queries compare
+frozen data.
+
+### 3.3 Validation design
+
+| Layer | What it shows | How |
+| --- | --- | --- |
+| 1 · Policy unit tests | Rules match the spec | 4 roles × 10 tools against a **hand-written** matrix ([`tests/authz/expected_matrix.yaml`](tests/authz/expected_matrix.yaml)), never generated from `policy.yaml` |
+| 2 · Authorization integration | Enforcement holds over real MCP calls | `tools/list` per account, direct calls to hidden tools, out-of-scope stores, PII masking, expired/forged tokens |
+| 3 · Read-only | Nothing can write | Direct `INSERT/UPDATE/DELETE/DROP/CREATE` with the server's DB account, SQL injection on every argument, table checksums before and after |
+| 4 · Concurrency | No cross-request leakage | 200 parallel mixed-role requests checked for request id, scope and value against a single-threaded baseline |
+| 5 · AI answer quality | The agent picks the right tool, gets numbers right, and refuses out-of-scope requests | Golden questions whose answers are computed by **independent SQL**, not by server code |
+
+`make report` then collects four more kinds of evidence against the running system:
+- 19 live permission cases;
+- a call of every tool as every role, to check each of the 40 database columns;
+- a lookup of every live call in the audit log by request id;
+- 7 agent scenarios, run once with English questions and once with Chinese questions.
+
+### 3.4 Measures and statistics
+
+Each hypothesis is linked to one or more evidence sets, and each set is reported as passed/total. A hypothesis is
+*supported* when every set passes in full.
+
+Proportions carry Wilson score 95% intervals [7]. When no failure is seen in n checks, the report gives the exact
+one-sided upper 95% bound on the failure rate, 1 − 0.05^(1/n). For large n this is close to the rule of three, 3/n [8].
+
+Both methods assume independent, sampled trials. Here the checks were chosen by the author, and some are not
+independent: a single concurrency test sends 200 requests. The intervals therefore describe how much these specific
+checks can support. They are not the probability of a breach in use.
+
+## 4. Results
+
+Run of `make report` on 2026-12-15 (model `claude-haiku-5-5`). Every number comes from real calls against the
+running system; none were typed in by hand.
+
+| | Evidence | passed/total [Wilson 95% CI] | Failure rate ≤ | Result |
+|---|---|---|---|:-:|
+| H1 | automated tests · live cases (no, expired, forged token) | 5/5 [0.566, 1.000] · 3/3 [0.438, 1.000] | 45.1% · 63.2% | ✅ |
+| H2 | policy rule checks · real MCP calls · live bypass attempts blocked | 41/41 [0.914, 1.000] · 45/45 [0.921, 1.000] · 5/5 [0.566, 1.000] | 7.0% · 6.4% · 45.1% | ✅ |
+| H3 | automated tests · live cases | 11/11 [0.741, 1.000] · 4/4 [0.510, 1.000] | 23.8% · 52.7% | ✅ |
+| H4 | role × API × column checks · automated tests | **132/132 [0.972, 1.000]** · 6/6 [0.610, 1.000] | 2.2% · 39.3% | ✅ |
+| H5 | automated tests (direct writes, SQL injection, checksums) | 70/70 [0.948, 1.000] | 4.2% | ✅ |
+| H6 | automated tests (200 parallel requests; repeatability) | 2/2 [0.342, 1.000] | 77.6% | ✅ |
+| H7 | live calls found in the audit log by request id | 16/16 [0.806, 1.000] | 17.1% | ✅ |
+| H8 | golden questions · agent scenarios (EN) · agent scenarios (ZH) | 10/10 [0.722, 1.000] · 7/7 [0.646, 1.000] · 7/7 [0.646, 1.000] | 25.9% · 34.8% · 34.8% | ✅ |
+
+Wide intervals on small sets, such as H6, show where more checks would add the most confidence.
+
+![Hypothesis evaluation table from the report](docs/images/results-summary.png)
+
+**Column visibility.** The report covers all 40 columns in the three databases. For each role it shows whether each
+column is visible as its original value, only as an aggregate, masked, forbidden, or not exposed by any API. Every
+cell is checked with a live call, and the column list itself is checked against `information_schema`.
+
+![Column visibility for the sales database](docs/images/field-visibility-sales.png)
+
+![Column visibility for the cost database](docs/images/field-visibility-cost.png)
+
+**The AI assistant against real enforcement.**
+
+A store manager for S3 asks about store N1. The server refuses the call, and the assistant passes on the reason
+instead of guessing:
+
+![Out-of-scope request refused with FORBIDDEN](docs/images/agent-forbidden.png)
+
+A regional manager lists transactions. The server masks member name and phone, and reports them in `masked_fields`:
+
+![Member PII masked for a regional manager](docs/images/agent-pii-masked.png)
+
+## 5. MCP API
 
 Endpoint: `POST http://localhost:8765/mcp` (Streamable HTTP, JSON-RPC). Methods: `tools/list`, `tools/call`.
 
@@ -125,7 +228,8 @@ Every successful result has the same envelope:
 }
 ```
 
-Errors are returned as `{"error": {"code": "FORBIDDEN" | "INVALID_ARG" | "NOT_FOUND", "message": "..."}}` with `isError: true`. An invalid or missing token gets HTTP `401` before MCP is reached.
+Errors are returned as `{"error": {"code": "FORBIDDEN" | "INVALID_ARG" | "NOT_FOUND", "message": "..."}}` with
+`isError: true`. An invalid or missing token gets HTTP `401` before MCP is reached.
 
 | Tool | Sources | Employee | Store mgr | Regional mgr | Accountant | Extra rule |
 | --- | --- | :-: | :-: | :-: | :-: | --- |
@@ -147,29 +251,7 @@ Errors are returned as `{"error": {"code": "FORBIDDEN" | "INVALID_ARG" | "NOT_FO
 
 </details>
 
-### Column visibility by role
-
-The report covers all 40 columns in the three databases. For each role it shows whether the column is visible as its original value (原值), visible only as an aggregate (僅彙總), masked (遮蔽), forbidden (無權限), or not exposed by any API (不開放). Every cell is verified by calling the relevant APIs as that role. The column list itself is checked against the database's `information_schema`.
-
-Sales database: member name and phone are masked for everyone except the accountant.
-
-![Column visibility for the sales database](docs/images/field-visibility-sales.png)
-
-Cost database: unit cost is visible to the regional manager only as aggregated COGS, and in full only to the accountant.
-
-![Column visibility for the cost database](docs/images/field-visibility-cost.png)
-
-### Example: the AI assistant against real enforcement
-
-A store manager for S3 asks about store N1. The server refuses the call, and the assistant explains why instead of guessing:
-
-![Out-of-scope request refused with FORBIDDEN](docs/images/agent-forbidden.png)
-
-A regional manager lists transactions. The server masks member name and phone and reports them in `masked_fields`:
-
-![Member PII masked for a regional manager](docs/images/agent-pii-masked.png)
-
-## Quick start
+## 6. Running it
 
 **Requirements**
 - Docker with Compose
@@ -183,65 +265,104 @@ make up            # Postgres + seed data + MCP server (:8765) + live_writer
 make test          # permission, read-only and concurrency tests (no AI needed)
 make demo          # demo page at http://localhost:8000 (needs claude CLI)
 make eval          # golden Q&A evaluation with Claude Haiku (needs claude CLI)
-make report        # builds report/report.html from real runs and refreshes docs/images/
-make snapshots     # only re-screenshot the report (CHROMIUM_PATH=... to use an existing Chromium)
+make report        # builds both reports from real runs and refreshes the screenshots
+make snapshots     # only re-screenshot the reports (CHROMIUM_PATH=... to use an existing Chromium)
 make secrets-check # confirms no keys or tokens are in git-tracked files
 make down
 ```
 
-## Validation
+**Outputs**
 
-| Layer | What it proves | How |
-| --- | --- | --- |
-| 1 · Policy unit tests | Rules match the spec | 4 roles × 10 tools against a **hand-written** matrix ([`tests/authz/expected_matrix.yaml`](tests/authz/expected_matrix.yaml)), never generated from `policy.yaml` |
-| 2 · Authorization integration | Enforcement holds over real MCP calls | `tools/list` per account, direct calls to hidden tools, out-of-scope stores, PII masking, expired/forged tokens |
-| 3 · Read-only | Nothing can write | Direct `INSERT/UPDATE/DELETE/DROP/CREATE` with the server's DB account, SQL injection on every argument, table checksums before and after |
-| 4 · Concurrency | No cross-request leakage | 200 parallel mixed-role requests checked for request id, scope and value against a single-threaded baseline |
-| 5 · AI answer quality | The agent picks the right tool, gets numbers right, and refuses out-of-scope requests | Golden questions whose answers are computed by **independent SQL**, not by server code |
+| File | Contents |
+|---|---|
+| `report/report.html` / `report/report.zh-TW.html` | **English / Chinese report in academic format**: abstract, introduction, methods, results with numbered figures and tables and Wilson intervals, discussion, limitations, conclusion, references, and appendices with every request, response, audit record and transcript. One self-contained file each, works offline |
+| `docs/images/*.png` / `docs/images/zh-TW/*.png` | Screenshots of the English / Chinese report used in the READMEs |
 
-### Validation report
+Both reports are rendered from the same evidence collected in one run, so their numbers are identical. Only the
+agent scenarios run twice, once per language. Seed data and permission outcomes are deterministic. The AI's wording
+is not, so agent results can vary between runs. Failed runs are kept in the report, not removed.
 
-`make report` writes `report/report.html`. It is a self-contained page meant for reviewers and covers:
-- claims and evidence
-- where RBAC lives in the code
-- MCP request and response examples
-- the API catalog with per-role permissions
-- the data dictionary, with per-role visibility of every column, each cell verified by a live call
-- the audit trail for every test case
-- real AI conversations
-- known limitations
+## 7. About credentials (what is and isn't in this repo)
 
-Failed runs are kept in the report, not removed.
-
-## About credentials (what is and isn't in this repo)
-
-- **No Anthropic API key is used or stored.** The AI agent runs the local `claude -p` CLI, which uses whatever Claude account you are logged in to. Those credentials stay in your home directory (`~/.claude/`), outside this repository.
-- The backend **removes** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so an exported key is never picked up by accident.
-- The per-request MCP config holding the user JWT is written to a private temp directory (mode `0600`) and deleted after each run.
-- `.gitignore` excludes the following:
-  - `.env*` files, `.claude/` and `.credentials.json`
-  - audit logs and eval results
-  - test output that contains machine details
+- **No Anthropic API key is used or stored.** The AI agent runs the local `claude -p` CLI, which uses whatever Claude
+  account you are logged in to. Those credentials stay in your home directory (`~/.claude/`), outside this repository.
+- The backend **removes** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so an exported
+  key is never picked up by accident.
+- The per-request MCP config holding the user JWT is written to a private temp directory (mode `0600`) and deleted
+  after each run.
+- `.gitignore` excludes `.env*` files, `.claude/`, `.credentials.json`, audit logs, eval results, and test output that
+  contains machine details.
 - `make secrets-check` scans tracked files for Anthropic keys, JWTs and OAuth tokens.
-- **Dev-only defaults:** the JWT secret (`JWT_SECRET`) and the database passwords in `docker-compose.yml` / `db/init.sh` are placeholders for local testing. Override them before running anywhere else.
+- **Dev-only defaults:** the JWT secret (`JWT_SECRET`) and the database passwords in `docker-compose.yml` /
+  `db/init.sh` are placeholders for local testing. Override them before running anywhere else.
 
-## Project layout
+## 8. Threats to validity and limitations
 
-```
-server/        MCP server: auth, policy (RBAC), tools, audit, DB access
-db/            schemas, read-only DB roles, deterministic seed data
-live_writer/   simulates an open store (separate write account)
-chat_backend/  demo backend + agent loop (claude CLI as MCP client)
-web/           demo page: role switching, side-by-side roles, tool-call trace
-tests/         unit, authz, readonly, concurrency, eval (golden Q&A)
-report/        report generator, data catalog, report.html
-docs/images/   screenshots of the report used in this README
-spec.md        full specification (Traditional Chinese)
-```
-
-## Known limitations
-
-- **Aggregate inference (documented, not mitigated):** a regional manager only receives store-level cost totals. By querying a very short period in which a store sold a single item, they could still compute that item's unit cost as cogs ÷ units sold. A minimum-aggregation threshold would close this gap.
-- **Test-only identity:** identity comes from self-signed test JWTs. A real deployment would issue tokens from the organization's IdP/SSO. The enforcement points do not change.
+- **Personal experiment:** not a service and not audited. Do not use these results to choose or deploy a security design.
+- **Same author for policy, tests and data:** the hand-written matrix keeps the configuration from checking itself,
+  but the cases were still chosen by someone who knew the design. An independent tester would likely find cases that
+  are not covered here.
+- **Small sets:** several evidence sets have n ≤ 6, so their intervals are wide (for example H6: 2/2, failure rate ≤ 77.6%).
+- **Aggregate inference (documented, not mitigated):** a regional manager receives only store-level cost totals.
+  By querying a very short period in which a store sold a single item, they could still compute that item's unit
+  cost as cogs ÷ units sold. This is the classic inference problem of statistical databases [6]. A
+  minimum-aggregation threshold would close it.
+- **Test-only identity:** identity comes from self-signed test JWTs. A real deployment would issue tokens from the
+  organization's IdP/SSO. The enforcement points do not change.
 - **Simplified database setup:** the three databases are separate databases on one Postgres instance.
-- **Small evaluation set:** the AI evaluation is small (10 questions) and measures model behavior. Data protection itself never depends on the model.
+- **Small AI evaluation and model drift:** 10 golden questions and 7 scenarios per language measure model behaviour,
+  which can change with the model version. Data protection itself never depends on the model.
+
+## Citation
+
+If you refer to this experiment, please cite it as below. GitHub also offers **Cite this repository** from
+[`CITATION.cff`](CITATION.cff).
+
+```bibtex
+@misc{minkuanishere2026retaillens,
+  author       = {MinKuanIsHere},
+  title        = {Defence in Depth for LLM Data Access: Validating Role-Based
+                  Access Control Behind an MCP Server},
+  year         = {2026},
+  howpublished = {\url{https://github.com/MinKuanIsHere/RetailLens-MCP}},
+  note         = {Personal experiment report, not peer-reviewed}
+}
+```
+
+## References
+
+1. Model Context Protocol. *Specification*, version 2025-06-18. https://modelcontextprotocol.io/specification
+2. R. S. Sandhu, E. J. Coyne, H. L. Feinstein, and C. E. Youman. Role-based access control models. *IEEE Computer*, 29(2):38–47, 1996.
+3. D. F. Ferraiolo, R. Sandhu, S. Gavrila, D. R. Kuhn, and R. Chandramouli. Proposed NIST standard for role-based access control. *ACM Transactions on Information and System Security*, 4(3):224–274, 2001.
+4. OWASP GenAI Security Project. *OWASP Top 10 for LLM Applications 2025*. 2024. https://genai.owasp.org/llm-top-10/
+5. K. Greshake, S. Abdelnabi, S. Mishra, C. Endres, T. Holz, and M. Fritz. Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *AISec '23*, 2023. [arXiv:2302.12173](https://arxiv.org/abs/2302.12173)
+6. D. E. Denning. Secure statistical databases with random sample queries. *ACM Transactions on Database Systems*, 5(3):291–315, 1980.
+7. E. B. Wilson. Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association*, 22(158):209–212, 1927.
+8. J. A. Hanley and A. Lippman-Hand. If nothing goes wrong, is everything all right? Interpreting zero numerators. *JAMA*, 249(13):1743–1745, 1983.
+9. PostgreSQL Global Development Group. *PostgreSQL 16 documentation*: GRANT; default_transaction_read_only. https://www.postgresql.org/docs/16/
+10. Anthropic. *Claude Code* [software]. https://docs.claude.com/en/docs/claude-code
+
+## Repository layout
+
+```
+.
+├── README.md / README.zh-TW.md   # English / Traditional Chinese
+├── CITATION.cff                  # citation metadata (GitHub "Cite this repository")
+├── LICENSE                       # MIT
+├── index.html                    # GitHub Pages landing page
+├── server/        MCP server: auth, policy (RBAC), tools, audit, DB access
+├── db/            schemas, read-only DB roles, deterministic seed data
+├── live_writer/   simulates an open store (separate write account)
+├── chat_backend/  demo backend + agent loop (claude CLI as MCP client; English or Chinese prompt)
+├── web/           demo page: role switching, side-by-side roles, tool-call trace
+├── tests/         unit, authz, readonly, concurrency, eval (golden Q&A), report generator tests
+├── report/        evidence collection (build_report.py), rendering (render.py), statistics, translations, both reports
+├── docs/images/   screenshots of the English report (zh-TW/ for the Chinese report)
+└── spec.md        full specification (Traditional Chinese)
+```
+
+GitHub Pages serves the repository root, so a push to `main` republishes both reports and the landing page.
+
+## License
+
+[MIT](LICENSE). Provided as-is for learning; see the warning at the top.

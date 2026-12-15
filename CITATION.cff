@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: >-
+  If you refer to this experiment, please cite it using the metadata below.
+  It is a personal experiment report and has not been peer-reviewed.
+type: software
+title: >-
+  Defence in Depth for LLM Data Access: Validating Role-Based Access Control
+  Behind an MCP Server
+abstract: >-
+  A personal validation experiment of an architecture in which an LLM assistant
+  reaches three synthetic retail databases only through an MCP server that
+  enforces authentication, role-based access control, row scope, column masking,
+  read-only database access and audit logging. Validation covers policy unit
+  tests, authorization integration tests over real MCP calls, read-only and
+  concurrency tests, live permission cases, per-role column checks and an AI
+  evaluation, with agent scenarios run in English and Chinese. Pass rates are
+  reported with Wilson 95% confidence intervals. Not a production service and
+  not audited for real-world security use.
+authors:
+  - alias: MinKuanIsHere
+repository-code: "https://github.com/MinKuanIsHere/RetailLens-MCP"
+url: "https://minkuanishere.github.io/RetailLens-MCP/"
+license: MIT
+date-released: "2026-12-15"
+keywords:
+  - LLM security
+  - Model Context Protocol
+  - role-based access control
+  - data masking
+  - defence in depth
+  - AI agents

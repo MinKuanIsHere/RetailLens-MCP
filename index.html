@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RetailLens MCP: Validating RBAC Behind an MCP Server</title>
+<style>
+:root{color-scheme:light;--surface:#fff;--page:#f9f9f9;--ink:#191919;--ink2:#666;--border:rgba(11,11,11,.10);--link:#257de0;
+--warn-bg:#fff4e5;--warn-bd:#f18a59;--warn-ink:#7a3200}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#191919;--page:#0b0b0b;--ink:#efefef;--ink2:#9c9c9c;
+--border:rgba(255,255,255,.10);--link:#338ced;--warn-bg:#2a1a0e;--warn-bd:#f18a59;--warn-ink:#f6c3a5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:900px;margin:0 auto;padding:36px 20px 60px}
+h1{font-size:24px;line-height:1.3;margin:0 0 6px}
+.sub{color:var(--ink2);margin:0 0 18px}
+a{color:var(--link)}
+.disc{background:var(--warn-bg);border:1px solid var(--warn-bd);border-left-width:5px;border-radius:10px;padding:14px 18px;margin:16px 0;color:var(--warn-ink)}
+.disc b{display:block;margin-bottom:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:20px 0}
+.card{display:block;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;text-decoration:none;color:var(--ink)}
+.card:hover,.card:focus-visible{border-color:var(--link)}
+.card .t{font-size:17px;font-weight:600}.card .d{color:var(--ink2);font-size:13.5px;margin-top:4px}
+figure{margin:24px 0 0}
+figure img{width:100%;height:auto;background:#fff;border:1px solid var(--border);border-radius:10px}
+footer{color:var(--ink2);font-size:12.5px;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Defence in Depth for LLM Data Access: Validating Role-Based Access Control Behind an MCP Server</h1>
+  <p class="sub">An AI assistant queries three synthetic retail databases only through an MCP server that enforces
+  identity, RBAC, row scope, column masking and read-only access.<br>
+  AI 助理只能透過 MCP 伺服器查詢三個合成零售資料庫，由伺服器強制執行身分、RBAC、列級範圍、欄位遮蔽與唯讀存取。</p>
+
+  <div class="disc" role="note">
+    <b>⚠ Personal experiment — not a production service · 個人實驗，並非正式服務</b>
+    This is a personal validation experiment. It has not been independently audited and must not be relied on as a
+    security control. All data are synthetic.<br>
+    本專案為個人驗證實驗，未經獨立稽核，不可作為實際環境的安全防護依據。所有資料皆為合成。
+  </div>
+
+  <div class="cards">
+    <a class="card" href="report/report.html">
+      <div class="t">Validation report (English) →</div>
+      <div class="d">Abstract, methods, results with confidence intervals, discussion, limitations, references and appendices</div>
+    </a>
+    <a class="card" href="report/report.zh-TW.html">
+      <div class="t">驗證報告（繁體中文）→</div>
+      <div class="d">摘要、方法、含信賴區間的結果、討論、限制、參考文獻與附錄</div>
+    </a>
+  </div>
+
+  <figure>
+    <img src="docs/images/architecture.png" alt="Architecture: user, chat backend and AI assistant call an MCP server that applies six checks before three read-only databases">
+  </figure>
+
+  <footer>
+    Source code and reproduction steps · 原始碼與重現步驟：
+    <a href="https://github.com/MinKuanIsHere/RetailLens-MCP">github.com/MinKuanIsHere/RetailLens-MCP</a>
+    · MIT License
+  </footer>
+</main>
+</body>
+</html>
