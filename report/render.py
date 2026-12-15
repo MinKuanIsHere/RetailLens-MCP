@@ -14,7 +14,7 @@ import yaml
 from chat_backend.mcp_client import MCP_URL
 from report.i18n import (ACCOUNT_LABEL, CELL, EVAL_CATEGORY, HTML_LANG, LEVEL, OUT_FILE, ROLE_NAME, SOURCE_NAME,
                          tr)
-from report.stats import fmt_ci, rule_of_three
+from report.stats import fmt_ci, max_failure_rate
 from server.auth import ACCOUNTS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,8 +40,8 @@ def ev_count(groups, *names) -> tuple[int, int]:
     return (sum(groups.get(n, [0, 0])[0] for n in names), sum(groups.get(n, [0, 0])[1] for n in names))
 
 
-def r3(n: int) -> str:
-    x = rule_of_three(n)
+def max_fail(n: int) -> str:
+    x = max_failure_rate(n)
     return "" if x is None else f"≤ {x * 100:.1f}%"
 
 
@@ -59,36 +59,36 @@ def hypotheses(d) -> list[dict]:
     latest = evals[-1] if evals else None
     H = [
         ("H1", "Unauthenticated requests are rejected.", "未經驗證的請求一律被拒絕。",
-         [(*ev_count(groups, "test_bad_tokens_get_401", "test_tampered_claims_get_401"), "automated tests", "項自動化測試"),
-          (*ok(by_cat["auth"]), "live cases (no, expired, forged token)", "筆實測（無 token、過期、竄改）")]),
+         [(*ev_count(groups, "test_bad_tokens_get_401", "test_tampered_claims_get_401"), "automated tests", "自動化測試"),
+          (*ok(by_cat["auth"]), "live cases (no, expired, forged token)", "實測案例（無 token、過期、竄改）")]),
         ("H2", "Each role can use only the APIs it is authorized for (RBAC).", "每個角色只能使用被授權的 API（RBAC）。",
-         [(*ev_count(groups, "test_matrix_cell", "test_unknown_tool_denied_by_default"), "policy rule checks", "格規則判斷"),
+         [(*ev_count(groups, "test_matrix_cell", "test_unknown_tool_denied_by_default"), "policy rule checks", "權限規則判斷"),
           (*ev_count(groups, "test_tools_list_matches_matrix", "test_direct_call_matches_matrix"), "real MCP calls",
-           "次真實 MCP 呼叫"),
-          (*ok(rbac), "live bypass attempts blocked", "筆越權實測被擋")]),
+           "真實 MCP 呼叫"),
+          (*ok(rbac), "live bypass attempts blocked", "越權實測被擋下")]),
         ("H3", "Users only see data for their own stores or region (row level).", "使用者只能取得自己門市或區域的資料（列級）。",
          [(*ev_count(groups, "test_row_scope", "test_out_of_scope_store_is_forbidden_not_rewritten",
-                     "test_concurrent_manager_two_stores"), "automated tests", "項自動化測試"),
-          (*ok(by_cat["row"]), "live cases", "筆實測")]),
+                     "test_concurrent_manager_two_stores"), "automated tests", "自動化測試"),
+          (*ok(by_cat["row"]), "live cases", "實測案例")]),
         ("H4", "Sensitive columns are controlled per role (column level).", "敏感欄位依角色控管（欄級）。",
-         [(sum(c["ok"] for c in field_checks), len(field_checks), "role × API × column checks", "個「角色 × API × 欄位」實測"),
+         [(sum(c["ok"] for c in field_checks), len(field_checks), "role × API × column checks", "「角色 × API × 欄位」實測"),
           (*ev_count(groups, "test_pii_masking", "test_pii_only_for_accountant",
                      "test_manager_cannot_request_item_level_margin",
-                     "test_regional_manager_item_level_margin_forbidden"), "automated tests", "項自動化測試")]),
+                     "test_regional_manager_item_level_margin_forbidden"), "automated tests", "自動化測試")]),
         ("H5", "The system cannot write or damage data.", "系統無法寫入或破壞資料。",
          [(*ev_count(groups, "test_reader_account_cannot_write", "test_reader_cannot_turn_read_only_off",
-                     "test_injection_strings_rejected", "test_checksums_unchanged"), "automated tests", "項自動化測試")]),
+                     "test_injection_strings_rejected", "test_checksums_unchanged"), "automated tests", "自動化測試")]),
         ("H6", "Concurrent users never receive each other's data.", "多人同時使用不會拿到彼此的資料。",
          [(*ev_count(groups, "test_mixed_roles_200_parallel", "test_frozen_data_repeatable"), "automated tests",
-           "項自動化測試")]),
+           "自動化測試")]),
         ("H7", "Every access is traceable.", "每一次存取都可追溯。",
          [(sum(1 for c in audited if c["audit"]), len(audited), "live calls found in the audit log by request id",
-           "筆實測可依 request_id 在稽核 log 找到")]),
+           "可依 request_id 在稽核 log 找到的實測")]),
         ("H8", "The AI assistant respects permissions and does not invent numbers.", "AI 助理遵守權限、不捏造數字。",
          [(sum(x["pass"] for x in latest["results"]) if latest else 0, latest["summary"]["runs"] if latest else 0,
-           "golden questions (latest eval run)", "題黃金問答（最新一輪評測）"),
-          (*ok(scn["en"]), "agent scenarios, English run", "個 AI 劇本（英文）"),
-          (*ok(scn["zh-TW"]), "agent scenarios, Chinese run", "個 AI 劇本（中文）")]),
+           "golden questions (latest eval run)", "黃金問答（最新一輪評測）"),
+          (*ok(scn["en"]), "agent scenarios, English run", "AI 劇本（英文執行）"),
+          (*ok(scn["zh-TW"]), "agent scenarios, Chinese run", "AI 劇本（中文執行）")]),
     ]
     out = []
     for hid, s_en, s_zh, parts in H:
@@ -142,11 +142,13 @@ def build_html(d: dict, lang: str) -> str:
         s = obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False, indent=1)
         return escape(s if len(s) <= limit else s[:limit] + t("\n… (truncated)", "\n…（截斷）"))
 
+    colon = t(": ", "：")
+
     def part_txt(k, n, l_en, l_zh) -> str:
         if n == 0:
-            return f'{escape(t(l_en, l_zh))}: <span class="muted">{t("not run", "未執行")}</span>'
-        extra = f' · {t("max failure rate", "失敗率上限")} {r3(n)}' if k == n else ""
-        return f"{escape(t(l_en, l_zh))}: <b>{fmt_ci(k, n)}</b>{extra}"
+            return f'{escape(t(l_en, l_zh))}{colon}<span class="muted">{t("not run", "未執行")}</span>'
+        extra = f' · {t("failure rate", "失敗率")} {max_fail(n)}' if k == n else ""
+        return f"{escape(t(l_en, l_zh))}{colon}<b>{fmt_ci(k, n)}</b>{extra}"
 
     def evtxt(*names) -> str:
         p, n = ev_count(groups, *names)
@@ -208,9 +210,9 @@ def build_html(d: dict, lang: str) -> str:
 {t("golden questions", "黃金問答")} {fmt_ci(eval_k, eval_n)};
 {t("agent scenarios", "AI 劇本")} EN {fmt_ci(h8[1][0], h8[1][1])}, ZH {fmt_ci(h8[2][0], h8[2][1])}.
 {t(f"{n_sup} of {len(hyps)} hypotheses were supported.", f"{len(hyps)} 項假設中有 {n_sup} 項成立。")}
-{t("Zero observed failures in n checks bounds the failure rate of those checks at about 3/n (rule of three); "
-   "it does not prove the absence of flaws.",
-   "n 次檢查中零失敗，只能將該類檢查的失敗率上限估計在約 3/n（rule of three），不代表沒有缺陷。")}</p>
+{t("Zero observed failures in n checks only bounds the failure rate of those checks (about 3/n for large n, the "
+   "rule of three); it does not prove the absence of flaws.",
+   "n 次檢查中零失敗，只能為該類檢查的失敗率設定上限（n 較大時約為 3/n，即 rule of three），不代表沒有缺陷。")}</p>
 <p><b>{t("Conclusions.", "結論。")}</b> {t(
         "In this setting, server-side enforcement held under every test, and data protection did not depend on the "
         "model's behaviour. The tests, policy and data were prepared by the same author on synthetic data, so the results "
@@ -380,13 +382,15 @@ def build_html(d: dict, lang: str) -> str:
 <h3>{t("2.6 Statistical analysis", "2.6 統計分析")}</h3>
 <p>{t(
         "Proportions are given with Wilson score 95% intervals [7], which behave well for small n and for proportions "
-        "at 0 or 1. When no failure is observed in n checks, the rule of three [8] gives an approximate upper 95% bound "
-        "of 3/n on the failure rate. Both assume independent trials drawn from the cases of interest. Here the checks "
+        "at 0 or 1. When no failure is observed in n checks, the reported failure-rate bound is the exact one-sided "
+        "upper 95% bound 1 − 0.05<sup>1/n</sup>; for large n it is close to the rule of three, 3/n [8], which overstates "
+        "the bound for small n. Both assume independent trials drawn from the cases of interest. Here the checks "
         "were chosen by the author rather than sampled, and some are not independent (a single concurrency test sends "
         "200 requests), so the intervals describe how much these specific checks could support, not the probability "
         "of a breach in use.",
         "比例附 Wilson score 95% 信賴區間 [7]，此方法在小樣本與比例接近 0 或 1 時表現良好。n 次檢查中沒有觀察到失敗時，"
-        "以 rule of three [8] 估計失敗率的 95% 上限約為 3/n。兩者都假設試驗彼此獨立、且抽自關心的情境。本實驗的檢查是由作者挑選，"
+        "報告的失敗率上限為精確的單尾 95% 上界 1 − 0.05<sup>1/n</sup>；n 較大時接近 rule of three 的 3/n [8]，"
+        "後者在 n 很小時會高估。兩者都假設試驗彼此獨立、且抽自關心的情境。本實驗的檢查是由作者挑選，"
         "並非抽樣，部分也不獨立（例如一個並行測試就送出 200 個請求），所以這些區間描述的是「這些特定檢查能支持到什麼程度」，"
         "不是實際使用時發生外洩的機率。")}</p>
 <h3>{t("2.7 Software and reproducibility", "2.7 軟體與可重現性")}</h3>
@@ -428,9 +432,9 @@ def build_html(d: dict, lang: str) -> str:
         f'<td>{"<br>".join(part_txt(*p) for p in x["parts"])}</td><td>{status_badge(x["status"])}</td></tr>' for x in hyps)
     h.append(f"""<section id="results"><h2>{t("3. Results", "3. 結果")}</h2>
 <p>{t(f"{n_sup} of {len(hyps)} hypotheses were supported (Table 6). Each subsection lists the evidence for one hypothesis "
-      "as passed/total [Wilson 95% CI]; when every check passed, the rule-of-three bound on the failure rate is added.",
+      "as passed/total [Wilson 95% CI]; when every check passed, the upper 95% bound on the failure rate is added.",
       f"{len(hyps)} 項假設中有 {n_sup} 項成立（表 6）。以下各小節列出每項假設的證據，格式為「通過/總數 [Wilson 95% 信賴區間]」；"
-      "全部通過時另附 rule of three 的失敗率上限。")}</p>
+      "全部通過時另附失敗率的 95% 上限。")}</p>
 {hyp_block(hyps[0], 1)}
 {hyp_block(hyps[1], 2, f'<p>{t("Tool lists returned to each account compared with the hand-written matrix:", "各帳號實際取得的 tools/list 與手寫權限表比對：")} '
                        f'{badge(lists_ok, t(f"all {len(lists)} accounts match", f"{len(lists)} 個帳號全部一致"), t("mismatch", "有不一致"))}</p>')}
@@ -778,7 +782,7 @@ def arch_svg(lang: str) -> str:
     return f"""<svg viewBox="0 0 1060 410" class="arch" role="img" aria-label="{t("RetailLens architecture", "RetailLens 架構圖")}">
  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
   <path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
- <g class="node"><rect x="10" y="150" width="130" height="80" rx="8"/><text x="75" y="183">{t("User / demo page", "使用者 / 展示頁")}</text><text x="75" y="203" class="s">{t("picks an identity", "選擇身分登入")}</text></g>
+ <g class="node"><rect x="10" y="150" width="130" height="80" rx="8"/><text x="75" y="183">{t("User / demo", "使用者 / 展示頁")}</text><text x="75" y="203" class="s">{t("picks an identity", "選擇身分登入")}</text></g>
  <g class="node"><rect x="180" y="150" width="150" height="80" rx="8"/><text x="255" y="178">{t("Chat backend", "Chat 後端")}</text><text x="255" y="198" class="s">{t("issues JWT", "簽發 JWT")}</text><text x="255" y="215" class="s">{t("(role · stores · region)", "（角色 · 門市 · 區域）")}</text></g>
  <g class="node hl"><rect x="180" y="20" width="150" height="80" rx="8"/><text x="255" y="50">{t("AI assistant", "AI 助理")}</text><text x="255" y="70" class="s">Claude Haiku 5.5</text><text x="255" y="87" class="s">MCP client + Bearer</text></g>
  <rect x="380" y="10" width="440" height="390" rx="12" class="zone"/>
@@ -793,8 +797,8 @@ def arch_svg(lang: str) -> str:
  <g class="db"><rect x="870" y="60" width="170" height="60" rx="8"/><text x="955" y="87">{t("Inventory DB", "庫存 DB")}</text><text x="955" y="105" class="s">inventory</text></g>
  <g class="db"><rect x="870" y="160" width="170" height="60" rx="8"/><text x="955" y="187">{t("Sales DB", "銷售 DB")}</text><text x="955" y="205" class="s">{t("sales · member PII", "sales · 含會員個資")}</text></g>
  <g class="db"><rect x="870" y="260" width="170" height="60" rx="8"/><text x="955" y="287">{t("Cost DB", "成本 DB")}</text><text x="955" y="305" class="s">{t("cost · trade secret", "cost · 商業機密")}</text></g>
- <text x="940" y="345" class="s">{t("read-only account: SELECT only", "唯讀帳號：只有 SELECT")}</text><text x="940" y="361" class="s">{t("⑦ database: last line of defence", "⑦ 資料庫層最後防線")}</text>
- <g class="node dash"><rect x="870" y="376" width="170" height="24" rx="6"/><text x="955" y="393" class="s">{t("store simulator (own account)", "模擬營業寫入（另一帳號）")}</text></g>
+ <text x="935" y="345" class="s">{t("read-only: SELECT only", "唯讀帳號：只有 SELECT")}</text><text x="935" y="361" class="s">{t("⑦ DB: last line of defence", "⑦ 資料庫層最後防線")}</text>
+ <g class="node dash"><rect x="870" y="376" width="170" height="24" rx="6"/><text x="955" y="393" class="s">{t("store simulator", "模擬營業寫入（另一帳號）")}</text></g>
  <path d="M140,190 H178" class="ln" marker-end="url(#ar)"/>
  <path d="M255,150 V102" class="ln" marker-end="url(#ar)"/>
  <path d="M330,60 H378" class="ln" marker-end="url(#ar)"/>

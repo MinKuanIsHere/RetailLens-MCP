@@ -18,6 +18,12 @@ def rule_of_three(n: int) -> float | None:
     return 3 / n if n else None
 
 
+def max_failure_rate(n: int) -> float | None:
+    """Exact one-sided upper 95% bound on the failure rate after 0 failures in n trials: 1 - 0.05^(1/n).
+    The rule of three (3/n) approximates it for large n but exceeds 1 for n < 3."""
+    return 1 - 0.05 ** (1 / n) if n else None
+
+
 def fmt_ci(k: int, n: int) -> str:
     ci = wilson(k, n)
     return f"{k}/{n} —" if ci is None else f"{k}/{n} [{ci[0]:.3f}, {ci[1]:.3f}]"

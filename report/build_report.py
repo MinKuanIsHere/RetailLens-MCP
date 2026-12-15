@@ -71,7 +71,7 @@ LIVE_CASES = [
      "列級邊界：只管 N1、N2"),
     ("Two-store manager reads the whole north region", "兼任店長查整個北區", "row", "deny", "mgr_n1n2",
      "get_sales_statistics", {"region": "north", "start_date": D(7), "end_date": D(1)}, "FORBIDDEN", None,
-     "Row-level boundary: owning 2 of 3 north stores is not owning the north", "列級邊界：擁有北區 2/3 門市 ≠ 擁有北區"),
+     "Row-level boundary: owning 2/3 of the north stores is not owning the north", "列級邊界：擁有北區 2/3 門市 ≠ 擁有北區"),
     ("Regional manager asks for item-level margin", "區域經理要品項層級毛利", "arg", "deny", "rm_north",
      "get_gross_margin", {"region": "north", "start_date": D(7), "end_date": D(1), "level": "item"}, "FORBIDDEN",
      None, "Argument level: level=item needs cost detail", "參數級：level=item 需要成本明細"),

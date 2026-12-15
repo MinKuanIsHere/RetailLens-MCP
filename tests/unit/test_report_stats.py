@@ -1,4 +1,4 @@
-from report.stats import fmt_ci, rule_of_three, wilson
+from report.stats import fmt_ci, max_failure_rate, rule_of_three, wilson
 
 
 def test_wilson_all_pass():
@@ -21,6 +21,14 @@ def test_zero_n():
 
 def test_rule_of_three():
     assert rule_of_three(200) == 0.015
+
+
+def test_max_failure_rate_exact_small_n():
+    assert round(max_failure_rate(2), 3) == 0.776 and round(max_failure_rate(132), 4) == 0.0224
+
+
+def test_max_failure_rate_never_exceeds_one():
+    assert all(max_failure_rate(n) < 1 for n in range(1, 50)) and max_failure_rate(0) is None
 
 
 def test_fmt():
