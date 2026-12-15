@@ -352,7 +352,8 @@ def build_html(d: dict, lang: str) -> str:
         "Data were generated with a fixed random seed (42): 2 regions, 6 stores, 200 items and 90 days of transactions, "
         "with synthetic member names and phone numbers. A separate process with its own write account (live_writer) "
         "simulates an open store; it is paused while the deterministic tests run so that checksums and repeated queries "
-        "compare frozen data.",
+        "compare frozen data. The server's tool descriptions and error messages, and the synthetic item and member "
+        "names, are in Traditional Chinese; this report shows them verbatim.",
         "資料以固定亂數種子（42）產生：2 區、6 家門市、200 個品項、90 天交易，會員姓名與電話皆為合成。另有一個使用獨立寫入帳號的"
         "程序（live_writer）模擬營業中的門市；執行確定性測試時會暫停它，讓 checksum 與重複查詢比對的是凍結的資料。")}</p>
 <h3>{t("2.4 Validation design", "2.4 驗證設計")}</h3>
