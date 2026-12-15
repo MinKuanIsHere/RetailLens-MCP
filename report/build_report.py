@@ -373,14 +373,16 @@ async def run_scenarios(lang: str) -> list[dict]:
 LAYER_KEYS = ("unit", "authz", "readonly", "concurrency")
 
 
-def junit() -> tuple[dict, dict]:
-    """Returns (per-layer summary, per-test-group {name: [passed, total]})."""
-    path = ROOT / "report" / "junit.xml"
+def junit(path: Path = ROOT / "report" / "junit.xml") -> tuple[dict, dict]:
+    """Returns (per-layer summary, per-test-group {name: [passed, total]}).
+    Tests of the report generator itself (tests/unit/test_report_*) are not validation evidence and are skipped."""
     layers = defaultdict(lambda: {"passed": 0, "failed": 0, "failures": [], "groups": defaultdict(int)})
     groups = defaultdict(lambda: [0, 0])
     if not path.exists():
         return {}, {}
     for tc in ET.parse(path).getroot().iter("testcase"):
+        if ".test_report_" in tc.get("classname", ""):
+            continue
         layer = next((k for k in LAYER_KEYS if f".{k}." in tc.get("classname", "")), "other")
         name = tc.get("name", "").split("[")[0]
         fail = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
