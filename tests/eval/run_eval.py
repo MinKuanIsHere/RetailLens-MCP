@@ -32,7 +32,7 @@ def sql_value(spec: dict) -> float | None:
 
 def north_margin_rate() -> float:
     """Independent of server code: revenue from sales DB, cost from cost DB, joined here."""
-    with reader_conn("cost") as conn:
+    with reader_conn("cost", account="fin_reader") as conn:
         cost = {i: float(c) for i, c in conn.execute("SELECT item_id, unit_cost FROM purchase_costs")}
     with reader_conn("sales") as conn:
         rows = conn.execute(

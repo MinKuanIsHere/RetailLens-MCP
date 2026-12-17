@@ -1,4 +1,5 @@
-"""Before/after experiment for the metric-semantics layer.
+"""Before/after experiment for role-guided tool choice: the five cases of Figures 1 and 2,
+one question 「業績如何？」, baseline (GUIDANCE=off) against guided servers.
 
     python -m tests.eval.run_semantic_experiment [--runs 5] [--concurrency 4]
 
@@ -18,36 +19,41 @@ from chat_backend.agent import ask
 from report.stats import fmt_ci
 from server.reference import TZ
 from tests.eval.semantic_grading import grade_run, group_consistent
-from tests.eval.semantic_sql import sql_median, sql_sum
+from tests.eval.semantic_sql import sql_margin_rate, sql_median, sql_sum
 
 HERE = Path(__file__).parent
 
 
 def period_bounds(name: str, today: date) -> tuple[date, date]:
-    """Independent restatement of spec §3 periods (deliberately not imported from server/semantics.py)."""
+    """Independent restatement of the periods in the role guidance (deliberately not read from server/)."""
     return {"today": (today, today),
             "last_7_full_days": (today - timedelta(days=7), today - timedelta(days=1)),
             "month_to_date": (today.replace(day=1), today)}[name]
 
 
-def expected_value(expect: dict, today: date) -> float:
+def expected_value(expect: dict, today: date):
     start, end = period_bounds(expect["period"], today)
-    fn = {"sales_total": sql_sum, "median_daily_sales": sql_median}[expect["metric"]]
-    return fn(expect["stores"], start, end)
+    stores = expect["stores"]
+    if expect["metric"] == "revenue_and_margin_rate":
+        return {"revenue": sql_sum(stores, start, end), "margin_rate": sql_margin_rate(stores, start, end)}
+    return {"sales_total": sql_sum, "median_daily_sales": sql_median}[expect["metric"]](stores, start, end)
 
 
 def summarize(runs: list[dict]) -> dict:
+    """fit and explanation over the numeric cases; consistency over groups; ask_back over the two-store case."""
     out = {}
     for variant in sorted({r["variant"] for r in runs}):
         rs = [r for r in runs if r["variant"] == variant]
-        numeric = [r for r in rs if r["annotated"] is not None]
+        numeric = [r for r in rs if r["explains"] is not None]
+        asking = [r for r in rs if r["explains"] is None]
         groups = defaultdict(list)
         for r in numeric:
-            groups[(r["persona"], r["phrasing"])].append(r["value"])
+            groups[r["group"]].append(r["value"])
         out[variant] = {
-            "annotation": [sum(r["annotated"] for r in numeric), len(numeric)],
+            "fit": [sum(r["fits"] for r in numeric), len(numeric)],
             "consistency": [sum(group_consistent(v) for v in groups.values()), len(groups)],
-            "conformance": [sum(r["conforms"] for r in rs), len(rs)],
+            "explanation": [sum(r["explained"] for r in numeric), len(numeric)],
+            "ask_back": [sum(r["fits"] for r in asking), len(asking)],
         }
     return out
 
@@ -59,23 +65,25 @@ async def main():
     args = ap.parse_args()
     cfg = yaml.safe_load((HERE / "semantic_cases.yaml").read_text(encoding="utf-8"))
     today = datetime.now(TZ).date()
-    expected = {p["user"]: (None if p.get("clarify") else expected_value(p["expect"], today)) for p in cfg["personas"]}
+    expected = {c["id"]: (None if c.get("clarify") else expected_value(c["expect"], today)) for c in cfg["cases"]}
+    q = cfg["question"]
     sem = asyncio.Semaphore(args.concurrency)
 
-    async def one(variant, persona, phrasing, i):
+    async def one(variant, case, i):
         async with sem:
-            res = await ask(persona["user"], phrasing["text"], phrasing["lang"], variant)
-        case = {"persona": persona["user"], "clarify": persona.get("clarify")}
-        g = grade_run(case, res["answer"], expected[persona["user"]])
-        row = {"variant": variant, "persona": persona["user"], "phrasing": phrasing["id"], "run": i,
-               "question": phrasing["text"], "answer": res["answer"],
-               "tools": [c["name"] for c in res["tool_calls"]], "expected": expected[persona["user"]], **g}
-        print(f"[{variant:8}] {persona['user']:9} {phrasing['id']} #{i} tools={row['tools']} "
-              f"value={row['value']} conforms={row['conforms']} annotated={row['annotated']}", flush=True)
+            res = await ask(case["user"], q["text"], q["lang"], variant)
+        tools = [c["name"] for c in res["tool_calls"]]
+        g = grade_run(case, res["answer"], expected[case["id"]], tools)
+        row = {"variant": variant, "case": case["id"], "user": case["user"], "group": case.get("group"), "run": i,
+               "question": q["text"], "answer": res["answer"], "tools": tools,
+               "departments": [c.get("department") for c in res["tool_calls"]],
+               "expected": expected[case["id"]], **g}
+        print(f"[{variant:8}] {case['id']:10} #{i} tools={tools} value={row['value']} fits={row['fits']} "
+              f"explained={row['explained']}", flush=True)
         return row
 
-    runs = await asyncio.gather(*(one(v, p, ph, i) for v in cfg["variants"] for p in cfg["personas"]
-                                  for ph in cfg["phrasings"] for i in range(args.runs)))
+    runs = await asyncio.gather(*(one(v, c, i) for v in cfg["variants"] for c in cfg["cases"]
+                                  for i in range(args.runs)))
     summary = summarize(runs)
     out = HERE / "results"
     out.mkdir(exist_ok=True)

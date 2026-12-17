@@ -6,8 +6,8 @@
 
 get_sales_statistics:
   regional_manager:
-    zh: 對區域經理：「業績」通常指各店最近 7 個完整日的日營收中位數（median_daily_sales）；使用者另有所指時以使用者為準，不清楚就反問。
-    en: "For a regional manager: \"performance\" usually means the median daily revenue over the last 7 full days (median_daily_sales); if the user means something else, follow the user, and ask back when unclear."
+    zh: 對區域經理：「業績」通常指所轄整個區域（用 region 查詢，各店合計）最近 7 個完整日的日營收中位數（median_daily_sales）；使用者另有所指時以使用者為準，不清楚就反問。
+    en: "For a regional manager: \"performance\" usually means the median daily revenue of their whole region (query by region, stores combined) over the last 7 full days (median_daily_sales); if the user means something else, follow the user, and ask back when unclear."
   accountant:
     zh: 對會計：「業績」通常指全公司（north、south 兩區合計）本月至今的營收（period_total），並搭配財務部 MCP 的 get_gross_margin 毛利率；不必先問範圍。
     en: "For an accountant: \"performance\" usually means company-wide (north and south regions combined) month-to-date revenue (period_total), together with the gross margin rate from the Finance MCP's get_gross_margin; no need to ask for the scope first."

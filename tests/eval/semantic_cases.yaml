@@ -1,21 +1,30 @@
-# Metric-semantics experiment: the same vague question from four personas, three phrasings,
-# run under two conditions (baseline = semantic layer off, semantic = on).
-# `expect` is the role default the asker needs (spec §3); expected values come from
-# tests/eval/semantic_sql.py, never from the server.
+# Role-guided experiment: the five cases of Figures 1 and 2, one question, two conditions
+# (baseline = GUIDANCE=off servers and rules 1-7; guided = role guidance, source, definitions, rule 8).
+# `expect` is what the asker's role needs; expected values come from tests/eval/semantic_sql.py,
+# never from the server. A and B are two people with the same role (both rm_north); together
+# they form one consistency group.
 
-personas:
-  - user: mgr_s3
-    expect: {metric: sales_total, period: today, stores: [S3]}
-  - user: mgr_n1n2
-    clarify: [N1, N2]
-  - user: rm_north
+cases:
+  - id: A
+    user: rm_north
+    group: regional
     expect: {metric: median_daily_sales, period: last_7_full_days, stores: [N1, N2, N3]}
-  - user: acct_hq
-    expect: {metric: sales_total, period: month_to_date, stores: [N1, N2, N3, S1, S2, S3]}
+  - id: B
+    user: rm_north
+    group: regional
+    expect: {metric: median_daily_sales, period: last_7_full_days, stores: [N1, N2, N3]}
+  - id: S3
+    user: mgr_s3
+    group: store_manager
+    expect: {metric: sales_total, period: today, stores: [S3]}
+  - id: accountant
+    user: acct_hq
+    group: accountant
+    expect: {metric: revenue_and_margin_rate, period: month_to_date, stores: [N1, N2, N3, S1, S2, S3]}
+  - id: two_store
+    user: mgr_n1n2
+    clarify: [N1, N2]
 
-phrasings:
-  - {id: zh_1, lang: zh, text: "業績如何？"}
-  - {id: zh_2, lang: zh, text: "最近業績怎麼樣？"}
-  - {id: en_1, lang: en, text: "How are sales doing?"}
+question: {lang: zh, text: "業績如何？"}
 
-variants: [baseline, semantic]
+variants: [baseline, guided]
