@@ -22,14 +22,19 @@ def _scn(lang, ok=True):
 
 def _semantic() -> dict:
     """A passing before/after experiment with the shape of tests/eval/results/semantic_*.json."""
-    run = {"variant": "semantic", "persona": "rm_north", "phrasing": "en_1", "run": 0, "question": "How are sales doing?",
-           "answer": "Median daily sales 200,000 TWD over the last 7 days.", "tools": ["get_business_metric"],
-           "expected": 200000.0, "annotated": True, "value": 200000.0, "conforms": True}
-    return {"file": "semantic_1.json", "config": {"runs": 1, "expected": {"rm_north": 200000.0}},
-            "runs": [{**run, "variant": "baseline", "tools": ["get_daily_sales_total"], "annotated": False,
-                      "value": 80000.0, "conforms": False}, run],
-            "summary": {"baseline": {"annotation": [0, 1], "consistency": [1, 1], "conformance": [0, 1]},
-                        "semantic": {"annotation": [1, 1], "consistency": [1, 1], "conformance": [1, 1]}}}
+    run = {"variant": "guided", "case": "A", "user": "rm_north", "group": "regional", "run": 0, "question": "q",
+           "answer": "Median daily sales 200,000 TWD over the last 7 days (sales DB, get_sales_statistics).",
+           "tools": ["get_sales_statistics"], "departments": ["sales"], "expected": 200000.0, "value": 200000.0,
+           "fits": True, "explains": {"tool": True, "source": True, "meaning": True}, "explained": True}
+    ask = {**run, "case": "two_store", "user": "mgr_n1n2", "group": None, "answer": "N1 or N2?", "tools": [],
+           "departments": [], "expected": None, "value": None, "explains": None, "explained": None}
+    base = {**run, "variant": "baseline", "tools": ["get_daily_sales_total"], "departments": ["sales"],
+            "answer": "Sales were 80,000 TWD.", "value": 80000.0, "fits": False,
+            "explains": {"tool": False, "source": False, "meaning": False}, "explained": False}
+    return {"file": "semantic_1.json", "config": {"runs": 1, "expected": {"A": 200000.0, "two_store": None}},
+            "runs": [base, {**ask, "variant": "baseline", "fits": False}, run, ask],
+            "summary": {"baseline": {"fit": [0, 1], "consistency": [1, 1], "explanation": [0, 1], "ask_back": [0, 1]},
+                        "guided": {"fit": [1, 1], "consistency": [1, 1], "explanation": [1, 1], "ask_back": [1, 1]}}}
 
 
 def make_d(scenarios=None, fail_case=False, zh_scn_fail=False, field_fail=False, eval_fail=False,
@@ -51,7 +56,9 @@ def make_d(scenarios=None, fail_case=False, zh_scn_fail=False, field_fail=False,
               "authz": {"passed": 2, "failed": 0, "failures": [], "groups": {"test_row_scope": 2}}}
     groups = {"test_matrix_cell": [3, 3], "test_row_scope": [2, 2], "test_bad_tokens_get_401": [1, 1],
               "test_tools_list_matches_matrix": [1, 1], "test_pii_masking": [1, 1],
-              "test_reader_account_cannot_write": [1, 1], "test_mixed_roles_200_parallel": [1, 1]}
+              "test_reader_account_cannot_write": [1, 1], "test_mixed_roles_200_parallel": [1, 1],
+              "test_server_lists_only_its_department_tools": [1, 1],
+              "test_department_accounts_cannot_read_other_databases": [1, 1]}
     evals = [{"file": "eval_1.json",
               "summary": {"runs": 2, "pass_rate": 1.0, "tool_accuracy": 1.0, "value_accuracy": 1.0,
                           "refusal_accuracy": 1.0, "by_category": {"越權": "2/2"}},

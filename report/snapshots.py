@@ -22,7 +22,7 @@ SHOTS = [
     ("method.png", "#intro figure", 1),
     ("architecture.png", "#methods figure", 0),
     ("before-after.png", "#results figure", 0),
-    ("results-summary.png", "#results table.hyp", 0),
+    ("results-summary.png", "#results table.hyp", 1),   # Table 8 (H1–H4 and P1–P8); index 0 is Table 7 (P only)
     ("rbac-enforcement.png", "#methods table.enf", 0),
     ("api-permissions.png", "#app-b .scroll", 0),
     ("field-visibility-sales.png", "#app-c .scroll", 1),

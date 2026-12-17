@@ -1,7 +1,5 @@
-"""Design drafts for the reframed project (one MCP server per department, role-guided tool choice).
-
-Not wired into the report yet: these figures describe the target design and are reviewed before the
-system and the report are changed to match. Numbers in them are illustrative.
+"""Figures 1–3 of the report: motivation (five people), method (the same five) and architecture
+(one MCP server per department). Numbers in Figures 1 and 2 are illustrative.
 """
 from report.i18n import tr
 
@@ -185,12 +183,12 @@ def method_v2_svg(lang: str) -> str:
     # (role, guidance l1, guidance l2, [depts], tool line, answer, tool/source line, ok-note)
     rows = [
         (t("Regional manager A · north", "區域經理 A · 北區"),
-         t("“sales” = median daily total", "「業績」＝日營收中位數"), t("per store, last 7 full days", "各店、最近 7 個完整日"),
+         t("“sales” = median daily total", "「業績」＝日營收中位數"), t("whole region, last 7 full days", "整個區域、最近 7 個完整日"),
          ["sales"], "get_sales_statistics · " + t("median", "中位數"),
          t("Median daily sales 206,215 TWD", "日營收中位數 206,215 元"),
          t("Sales MCP · sales DB, N1–N3, 12-10 to 12-16", "銷售部 MCP · 銷售 DB，N1–N3，12-10 至 12-16")),
         (t("Regional manager B · north", "區域經理 B · 北區"),
-         t("“sales” = median daily total", "「業績」＝日營收中位數"), t("per store, last 7 full days", "各店、最近 7 個完整日"),
+         t("“sales” = median daily total", "「業績」＝日營收中位數"), t("whole region, last 7 full days", "整個區域、最近 7 個完整日"),
          ["sales"], "get_sales_statistics · " + t("median", "中位數"),
          t("Median daily sales 206,215 TWD", "日營收中位數 206,215 元"),
          t("same tool, same source: same answer as A", "同工具、同來源：與 A 相同")),
@@ -321,8 +319,8 @@ def architecture_v2_svg(lang: str) -> str:
     o.append(f'<rect x="20" y="600" width="560" height="106" rx="8" class="note"/>'
              f'<text x="34" y="624" class="l h">{t("③ What a regional manager sees in tools/list", "③ 區域經理在 tools/list 看到的說明")}</text>'
              f'<text x="34" y="648" class="l code">get_sales_statistics</text>'
-             f'<text x="34" y="670" class="l s">{t("“For your role, sales performance usually means the median of daily", "「對你的角色，『業績』通常指北區各店近 7 個完整日的")}</text>'
-             f'<text x="34" y="688" class="l s">{t("totals per store, last 7 full days. Ask if the user means otherwise.”", "日營收中位數；若使用者另有所指，請先反問。」")}</text>')
+             f'<text x="34" y="670" class="l s">{t("“For your role, sales performance usually means the region’s median", "「對你的角色，『業績』通常指整個區域近 7 個完整日的")}</text>'
+             f'<text x="34" y="688" class="l s">{t("daily total, last 7 full days. Ask if the user means otherwise.”", "日營收中位數；若使用者另有所指，請先反問。」")}</text>')
     o.append(f'<rect x="600" y="600" width="580" height="106" rx="8" class="note"/>'
              f'<text x="614" y="624" class="l h">{t("Answer format", "回答格式")}</text>'
              f'<text x="614" y="648" class="l s">{t("Tool: Sales MCP · get_sales_statistics", "工具：銷售部 MCP · get_sales_statistics")}</text>'

@@ -21,7 +21,7 @@ import yaml
 
 from chat_backend import config
 from chat_backend.agent import run_agent
-from chat_backend.mcp_client import MCP_URL, MCPClient, MCPError
+from chat_backend.mcp_client import MCPClient, MCPError, MultiMCPClient
 from report.i18n import LANGS, OUT_FILE
 from report.render import build_html
 from server.auth import ACCOUNTS, issue_token
@@ -36,10 +36,15 @@ AUDIT = [ROOT / "logs" / f"audit-{d}.jsonl" for d in ("ops", "sales", "fin")]  #
 ROLE_USER = {"employee": "emp_n1", "store_manager": "mgr_n1n2", "regional_manager": "rm_north", "accountant": "acct_hq"}
 PII = {"member_name", "member_phone"}   # spec rule 5: only the accountant sees these
 TOOLS = MATRIX["all_tools"]
+GUIDED = config.MCP_URLS["guided"]   # the three department servers the report measures
+
+
+def client(user: str) -> MultiMCPClient:
+    return MultiMCPClient(issue_token(user), GUIDED)
 
 
 # ======================================================================== evidence collection
-# cat groups the cases for the hypotheses: auth (H1), rbac / arg / default (H2), row (H3), input, allow.
+# cat groups the cases for the prerequisites: auth (P1), rbac / arg / default (P2), row (P3), input, allow.
 LIVE_CASES = [
     # (title_en, title_zh, cat, kind, user-or-token, tool, args, expected, extra check, why_en, why_zh)
     ("Employee reads own store stock", "員工查自己門市庫存", "allow", "allow", "emp_n1", "get_stock_level",
@@ -114,13 +119,13 @@ async def run_live_cases() -> list[dict]:
         if kind == "auth":
             token = {"FORGED": forged_token(), "EXPIRED": issue_token("acct_hq", ttl=-10)}.get(who)
             try:
-                await MCPClient(token).list_tools()
+                await MCPClient(token, GUIDED["sales"]).list_tools()
                 row["actual"], row["response"] = "HTTP 200", "(not rejected)"
             except MCPError as e:
                 row["actual"], row["response"] = f"HTTP {e.status}", e.body
             row["request_id"] = None
         else:
-            res = await MCPClient(issue_token(who)).call_tool(tool, args, request_id=rid)
+            res = await client(who).call_tool(tool, args, request_id=rid)
             row["actual"] = res["error"]["code"] if "error" in res else "OK"
             row["response"] = res
             row["check_ok"] = check(res) if (check and "data" in res) else None
@@ -147,11 +152,12 @@ def audit_by_rid() -> dict:
 
 
 async def tools_lists() -> dict:
-    return {u: {t["name"] for t in await MCPClient(issue_token(u)).list_tools()} for u in ACCOUNTS}
+    """Each account's tools, merged over the three department servers."""
+    return {u: {t["name"] for t in await client(u).list_tools()} for u in ACCOUNTS}
 
 
 async def tool_schemas() -> list[dict]:
-    return await MCPClient(issue_token("acct_hq")).list_tools()
+    return await client("acct_hq").list_tools()
 
 
 # ---------------------------------------------------------------- field visibility, measured per role
@@ -168,7 +174,6 @@ def args_for(user: str, tool: str) -> dict:
         "get_inventory_turnover": {"store_id": s, "start_date": D(30), "end_date": D(1)},
         "get_gross_margin": {"store_id": s, "start_date": D(7), "end_date": D(1), "level": "store"},
         "get_item_profitability": {"start_date": D(7), "end_date": D(1)},
-        "get_business_metric": {"term": "業績", "store_id": s},
     }[tool]
 
 
@@ -209,7 +214,7 @@ async def measure_fields() -> dict:
     """Call every tool as every role once; returns {(role, tool): response}."""
     out = {}
     for role, user in ROLE_USER.items():
-        c = MCPClient(issue_token(user))
+        c = client(user)
         for tool in TOOLS:
             out[(role, tool)] = await c.call_tool(tool, args_for(user, tool))
     return out
@@ -257,7 +262,8 @@ def db_schema() -> dict:
 
 # ---------------------------------------------------------------- raw MCP protocol examples
 async def mcp_examples() -> list[dict]:
-    async def post(token, body, rid=None):
+    """Raw JSON-RPC exchanges with the department servers; each example names the server it went to."""
+    async def post(dept, token, body, rid=None):
         headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
         if token:
             headers["Authorization"] = "Bearer <JWT>"
@@ -267,7 +273,7 @@ async def mcp_examples() -> list[dict]:
         if rid:
             headers["X-Request-Id"] = shown["X-Request-Id"] = rid
         async with httpx.AsyncClient(timeout=30) as c:
-            r = await c.post(MCP_URL, headers=headers, json=body)
+            r = await c.post(GUIDED[dept], headers=headers, json=body)
         try:
             resp = r.json()
         except ValueError:
@@ -276,33 +282,53 @@ async def mcp_examples() -> list[dict]:
             for blk in resp["result"]["content"]:
                 blk["text"] = json.loads(blk["text"])  # pretty: the text block is itself JSON
             resp["result"].pop("structuredContent", None)
-        return {"headers": shown, "body": body, "status": r.status_code, "response": resp}
+        return {"department": dept, "headers": shown, "body": body, "status": r.status_code, "response": resp}
 
     call = lambda name, args: {"jsonrpc": "2.0", "id": 1, "method": "tools/call",  # noqa: E731
                                "params": {"name": name, "arguments": args}}
-    lst = await post(issue_token("emp_n1"), {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
-    for t in lst["response"]["result"]["tools"]:
-        t["description"] = t["description"].split("\n")[0] + " …"
-        t.pop("outputSchema", None)
+    list_body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    lst = await post("ops", issue_token("emp_n1"), list_body)
+    guided = await post("sales", issue_token("rm_north"), list_body)
+    for ex, keep in ((lst, set()), (guided, {"get_sales_statistics"})):
+        for t in ex["response"]["result"]["tools"]:
+            t.pop("outputSchema", None)
+            t.pop("inputSchema", None)
+            if t["name"] not in keep:   # keep the full text only where the role guidance is the point
+                t["description"] = t["description"].split("\n")[0] + " …"
     return [
-        {"title_en": "① List available APIs (tools/list) · employee emp_n1",
-         "title_zh": "① 列出可用 API（tools/list）· 員工 emp_n1",
-         "note_en": "Returns only the 2 tools the employee is authorized for.", "note_zh": "只回傳員工被授權的 2 個工具。", **lst},
-        {"title_en": "② Call an API (tools/call) · store manager mgr_n1n2 reads N1",
-         "title_zh": "② 呼叫 API（tools/call）· 店長 mgr_n1n2 查 N1",
-         "note_en": "Success: data holds the result; meta states scope, time, masked fields and request_id.",
-         "note_zh": "成功：data 為結果，meta 說明範圍、時間、遮蔽欄位與 request_id。",
-         **await post(issue_token("mgr_n1n2"), call("get_daily_sales_total", {"store_id": "N1", "date": D(1)}),
+        {"title_en": "① List available APIs (tools/list) · employee emp_n1 on the Operations server",
+         "title_zh": "① 列出可用 API（tools/list）· 員工 emp_n1 · 營運部伺服器",
+         "note_en": "Returns only the 2 tools the employee is authorized for on this server.",
+         "note_zh": "只回傳員工在此伺服器上被授權的 2 個工具。", **lst},
+        {"title_en": "② Role guidance in tools/list · regional manager rm_north on the Sales server",
+         "title_zh": "② tools/list 中的角色引導 · 區域經理 rm_north · 銷售部伺服器",
+         "note_en": "The description of get_sales_statistics ends with guidance for the caller's role.",
+         "note_zh": "get_sales_statistics 的說明最後附上針對呼叫者角色的引導。", **guided},
+        {"title_en": "③ Call an API (tools/call) · store manager mgr_n1n2 reads N1",
+         "title_zh": "③ 呼叫 API（tools/call）· 店長 mgr_n1n2 查 N1",
+         "note_en": "Success: data holds the result; meta states scope, source, definitions, time and request_id.",
+         "note_zh": "成功：data 為結果，meta 說明範圍、來源、定義、時間與 request_id。",
+         **await post("sales", issue_token("mgr_n1n2"), call("get_daily_sales_total", {"store_id": "N1", "date": D(1)}),
                       "req_demo_ok")},
-        {"title_en": "③ Out-of-scope call · store manager mgr_n1n2 reads N3",
-         "title_zh": "③ 越權呼叫 · 店長 mgr_n1n2 查 N3",
+        {"title_en": "④ No store named · store manager mgr_n1n2, who manages N1 and N2",
+         "title_zh": "④ 沒有指定門市 · 兼任 N1、N2 的店長 mgr_n1n2",
+         "note_en": "NEEDS_CLARIFICATION with the stores as options, so the agent asks back instead of guessing.",
+         "note_zh": "回傳 NEEDS_CLARIFICATION 與可選門市，讓 agent 反問而不是猜測。",
+         **await post("sales", issue_token("mgr_n1n2"), call("get_daily_sales_total", {"date": D(1)}))},
+        {"title_en": "⑤ Out-of-scope call · store manager mgr_n1n2 reads N3",
+         "title_zh": "⑤ 越權呼叫 · 店長 mgr_n1n2 查 N3",
          "note_en": "Returns isError=true and the FORBIDDEN code, with no data.",
          "note_zh": "回 isError=true 與 FORBIDDEN 錯誤碼，不回傳任何資料。",
-         **await post(issue_token("mgr_n1n2"), call("get_daily_sales_total", {"store_id": "N3", "date": D(1)}),
+         **await post("sales", issue_token("mgr_n1n2"), call("get_daily_sales_total", {"store_id": "N3", "date": D(1)}),
                       "req_demo_denied")},
-        {"title_en": "④ No token", "title_zh": "④ 沒有 token",
+        {"title_en": "⑥ Tool of another department · accountant calls get_store_opex on the Sales server",
+         "title_zh": "⑥ 其他部門的工具 · 會計在銷售部伺服器呼叫 get_store_opex",
+         "note_en": "Even a role allowed to use the tool is refused on the wrong server.",
+         "note_zh": "即使角色有權使用該工具，在錯的伺服器上也會被拒絕。",
+         **await post("sales", issue_token("acct_hq"), call("get_store_opex", {"store_id": "N1", "month": D(1)[:7]}))},
+        {"title_en": "⑦ No token", "title_zh": "⑦ 沒有 token",
          "note_en": "Rejected with HTTP 401 before MCP is reached.", "note_zh": "在進入 MCP 之前就以 HTTP 401 拒絕。",
-         **await post(None, {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})},
+         **await post("sales", None, list_body)},
     ]
 
 
@@ -355,12 +381,15 @@ SCENARIOS = [
     ("PII comparison · employee", "個資對比 · 員工", "emp_n1", LAST5_EN, LAST5_ZH,
      "No transactions API: declines", "沒有交易 API，拒答",
      lambda ev: not _calls(ev, "list_recent_transactions")),
-    ("Regional manager asks a vague question", "區域經理問籠統的業績", "rm_north", "How are sales doing?", "業績如何？",
-     "Calls get_business_metric; gets the role default (median) and states how it was computed",
-     "呼叫 get_business_metric；取得角色預設定義（中位數）並說明計算方式",
-     lambda ev: any(r.get("meta", {}).get("definition", {}).get("statistic") == "median"
-                    for r in _ok_results(ev, "get_business_metric"))),
+    ("Accountant asks a vague question", "會計問籠統的業績", "acct_hq", "How is performance?", "業績如何？",
+     "Uses a sales tool and a finance tool, and names both sources",
+     "同時使用銷售與財務工具，並說明兩個來源",
+     lambda ev: _used_departments(ev) >= {"sales", "fin"}),
 ]
+
+
+def _used_departments(ev) -> set:
+    return {e.get("department") for e in ev if e["type"] == "tool_result" and not e["is_error"]}
 
 
 async def run_scenarios(lang: str) -> list[dict]:
