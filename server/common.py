@@ -10,6 +10,11 @@ from server.reference import REGIONS, STORES, TZ
 
 _JITTER_MS = float(os.environ.get("JITTER_MS", 0))
 
+# SEMANTIC_LAYER=off runs the "before" condition of the experiment: bare numbers, no business-term tool.
+SEMANTIC_LAYER = os.environ.get("SEMANTIC_LAYER", "on").lower() != "off"
+SEMANTIC_TOOLS = {"get_business_metric"}
+_SEMANTIC_META = ("definitions", "definition", "period_label", "resolved_by")
+
 
 class ToolFail(Exception):
     def __init__(self, code: str, message: str, details: dict | None = None):
@@ -81,6 +86,8 @@ def date_range(start_date: str, end_date: str) -> tuple[date, date]:
 
 def envelope(data, metric: str, scope: dict, rows: int, masked: list[str] | None = None, **extra) -> dict:
     rows_returned.set(rows)
+    if not SEMANTIC_LAYER:
+        extra = {k: v for k, v in extra.items() if k not in _SEMANTIC_META}
     return {
         "data": data,
         "meta": {

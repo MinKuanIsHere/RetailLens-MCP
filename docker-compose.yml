@@ -45,6 +45,22 @@ services:
     depends_on:
       seed: { condition: service_completed_successfully }
 
+  # The "before" condition of the metric-semantics experiment: same server, semantic layer off.
+  mcp_baseline:
+    build: .
+    command: uvicorn server.main:app --host 0.0.0.0 --port 8765
+    environment:
+      <<: *app-env
+      PGUSER: mcp_reader
+      PGPASSWORD: reader_pw
+      JITTER_MS: "20"
+      SEMANTIC_LAYER: "off"
+      AUDIT_LOG: /app/logs/audit-baseline.jsonl
+    ports: ["8766:8765"]
+    volumes: ["./logs:/app/logs"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
   live_writer:
     build: .
     command: python -m live_writer.main

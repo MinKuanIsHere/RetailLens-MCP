@@ -9,7 +9,7 @@ venv:
 	.venv/bin/python -m playwright install chromium   # only used to screenshot the report for the README
 
 up:
-	$(COMPOSE) up -d --build --wait mcp live_writer
+	$(COMPOSE) up -d --build --wait mcp mcp_baseline live_writer
 
 down:
 	$(COMPOSE) down

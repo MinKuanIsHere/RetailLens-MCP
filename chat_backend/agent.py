@@ -17,13 +17,37 @@ from server.reference import STORES, TZ
 
 PREFIX = "mcp__retaillens__"
 WEEKDAYS = "一二三四五六日"
+VARIANTS = ("semantic", "baseline")
+
+# Rule 8 exists only in the semantic variant; the baseline keeps rules 1-7 as they were before the layer.
+RULE_8 = {
+    "zh": "\n8. 遇到「業績」等籠統的業務用語，請呼叫 get_business_metric，不要自行挑選其他銷售工具。"
+          "若回傳 NEEDS_CLARIFICATION，請用它提供的選項向使用者反問。"
+          "回答中的每個數字，都要依 meta.definition／meta.definitions 說明統計方式（總和、平均或中位數）與期間。",
+    "en": "\n8. For vague business terms such as \"sales\" or \"performance\", call get_business_metric; do not pick "
+          "another sales tool yourself. If it returns NEEDS_CLARIFICATION, ask the user using the options it gives. "
+          "For every number in your answer, state its statistic (total, average or median) and period from "
+          "meta.definition / meta.definitions.",
+}
 
 
-def system_prompt(user_id: str, lang: str = "zh") -> str:
+def _mcp_url(variant: str) -> str:
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown variant {variant!r}")
+    return config.MCP_URL if variant == "semantic" else config.MCP_URL_BASELINE
+
+
+def system_prompt(user_id: str, lang: str = "zh", variant: str = "semantic") -> str:
+    _mcp_url(variant)
     a = ACCOUNTS[user_id]
     now = datetime.now(TZ)
+    rule_8 = RULE_8["en" if lang == "en" else "zh"] if variant == "semantic" else ""
     if lang == "en":
-        return _system_prompt_en(user_id, a, now)
+        return _system_prompt_en(user_id, a, now) + rule_8
+    return _system_prompt_zh(user_id, a, now) + rule_8
+
+
+def _system_prompt_zh(user_id: str, a: dict, now: datetime) -> str:
     stores ="、".join(f"{s} {n}（{'北區' if r == 'north' else '南區'}）" for s, (n, r) in STORES.items())
     return f"""你是 RetailLens 零售資料助理，用繁體中文回答，簡潔直接。
 目前使用者：{user_id}（{a['label']}），角色 {a['role']}，授權門市 {', '.join(a['store_ids'])}。
@@ -70,19 +94,21 @@ def _parse_json(text: str):
         return text
 
 
-async def run_agent(user_id: str, question: str, lang: str = "zh") -> AsyncIterator[dict]:
-    """Yields events: tool_call, tool_result, text, done, error."""
+async def run_agent(user_id: str, question: str, lang: str = "zh",
+                    variant: str = "semantic") -> AsyncIterator[dict]:
+    """Yields events: tool_call, tool_result, text, done, error. variant="baseline" uses the server without the semantic layer."""
+    url, prompt = _mcp_url(variant), system_prompt(user_id, lang, variant)
     token = issue_token(user_id)
     with tempfile.TemporaryDirectory(prefix="retaillens_") as tmp:
         cfg = os.path.join(tmp, "mcp.json")
         with open(os.open(cfg, os.O_WRONLY | os.O_CREAT, 0o600), "w") as f:
-            json.dump({"mcpServers": {"retaillens": {"type": "http", "url": config.MCP_URL,
+            json.dump({"mcpServers": {"retaillens": {"type": "http", "url": url,
                                                      "headers": {"Authorization": f"Bearer {token}"}}}}, f)
         env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
         proc = await asyncio.create_subprocess_exec(
             config.CLAUDE_BIN, "-p", "--model", config.MODEL, "--output-format", "stream-json", "--verbose",
             "--mcp-config", cfg, "--strict-mcp-config", "--tools", "", "--allowedTools", "mcp__retaillens",
-            "--setting-sources", "", "--no-session-persistence", "--system-prompt", system_prompt(user_id, lang),
+            "--setting-sources", "", "--no-session-persistence", "--system-prompt", prompt,
             cwd=tmp, env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, limit=16 * 1024 * 1024)
         proc.stdin.write(question.encode())
@@ -135,9 +161,9 @@ def _translate(ev: dict, names: dict) -> list[dict]:
     return out
 
 
-async def ask(user_id: str, question: str) -> dict:
-    """Collect a full run (used by the eval runner)."""
-    events = [e async for e in run_agent(user_id, question)]
+async def ask(user_id: str, question: str, lang: str = "zh", variant: str = "semantic") -> dict:
+    """Collect a full run (used by the eval runner and the semantic experiment)."""
+    events = [e async for e in run_agent(user_id, question, lang, variant)]
     done = next((e for e in reversed(events) if e["type"] == "done"), {})
     return {"answer": done.get("answer", ""), "events": events,
             "tool_calls": [e for e in events if e["type"] == "tool_call"],
