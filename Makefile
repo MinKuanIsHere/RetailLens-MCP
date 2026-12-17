@@ -9,7 +9,7 @@ venv:
 	.venv/bin/python -m playwright install chromium   # only used to screenshot the report for the README
 
 up:
-	$(COMPOSE) up -d --build --wait mcp mcp_baseline live_writer
+	$(COMPOSE) up -d --build --wait mcp_ops mcp_sales mcp_fin mcp_ops_base mcp_sales_base mcp_fin_base live_writer
 
 down:
 	$(COMPOSE) down
@@ -60,4 +60,4 @@ demo:
 	$(PY) -m uvicorn chat_backend.app:app --port 8000
 
 logs:
-	tail -f logs/audit.jsonl
+	tail -f logs/audit-ops.jsonl logs/audit-sales.jsonl logs/audit-fin.jsonl

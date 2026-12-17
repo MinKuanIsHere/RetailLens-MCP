@@ -56,3 +56,19 @@ accounts:
   mgr_s3: store_manager
   rm_north: regional_manager
   acct_hq: accountant
+
+# 一個部門一個 MCP server。手寫自 spec「部門與工具」表，不可由 server/departments.yaml 產生。
+departments:
+  ops:
+    tools: [get_stock_level, list_low_stock, get_inventory_turnover]
+  sales:
+    # get_business_metric 暫列於此，Task 2 移除
+    tools: [get_daily_sales_total, get_sales_statistics, get_top_items, list_recent_transactions, get_business_metric]
+  fin:
+    tools: [get_gross_margin, get_item_profitability, get_store_opex]
+
+# 每個部門 server 的 DB 帳號可連線的資料庫（其餘一律拒絕）。
+db_accounts:
+  ops_reader: [inventory, sales]
+  sales_reader: [sales, inventory]
+  fin_reader: [cost, sales, inventory]

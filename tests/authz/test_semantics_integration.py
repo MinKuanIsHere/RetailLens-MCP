@@ -6,7 +6,7 @@ from server.auth import issue_token
 from tests.conftest import D, TODAY, client
 from tests.eval.semantic_sql import sql_median, sql_sum
 
-BASELINE_URL = "http://localhost:8766/mcp"
+BASELINE_URL = "http://localhost:8782/mcp"  # the baseline sales server
 
 NORTH = ["N1", "N2", "N3"]
 ALL = ["N1", "N2", "N3", "S1", "S2", "S3"]

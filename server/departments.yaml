@@ -1,0 +1,29 @@
+# One MCP server per department. Each server lists and accepts only its own tools,
+# and connects with a DB account that can read only the databases listed here.
+# tools: {tool: [tables it reads]} — used for meta.source.
+
+ops:
+  label: {en: Operations, zh: 營運部}
+  databases: [inventory, sales]
+  tools:
+    get_stock_level: [stock_levels, items]
+    list_low_stock: [stock_levels, items]
+    get_inventory_turnover: [stock_levels, transaction_lines, transactions, items]
+
+sales:
+  label: {en: Sales, zh: 銷售部}
+  databases: [sales, inventory]
+  tools:
+    get_daily_sales_total: [transactions]
+    get_sales_statistics: [transactions]
+    get_top_items: [transaction_lines, transactions, items]
+    list_recent_transactions: [transactions, members]
+    get_business_metric: [transactions]   # temporary; removed with the tool in Task 2
+
+fin:
+  label: {en: Finance, zh: 財務部}
+  databases: [cost, sales, inventory]
+  tools:
+    get_gross_margin: [transaction_lines, transactions, purchase_costs]
+    get_item_profitability: [transaction_lines, transactions, purchase_costs, items]
+    get_store_opex: [store_opex]

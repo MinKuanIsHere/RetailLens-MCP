@@ -31,7 +31,7 @@ from tests.conftest import D, admin_conn
 ROOT = Path(__file__).resolve().parent.parent
 MATRIX = yaml.safe_load((ROOT / "tests/authz/expected_matrix.yaml").read_text())
 CATALOG = yaml.safe_load((ROOT / "report/data_catalog.yaml").read_text(encoding="utf-8"))
-AUDIT = ROOT / "logs" / "audit.jsonl"
+AUDIT = [ROOT / "logs" / f"audit-{d}.jsonl" for d in ("ops", "sales", "fin")]  # one per guided server
 
 ROLE_USER = {"employee": "emp_n1", "store_manager": "mgr_n1n2", "regional_manager": "rm_north", "accountant": "acct_hq"}
 PII = {"member_name", "member_phone"}   # spec rule 5: only the accountant sees these
@@ -134,8 +134,10 @@ async def run_live_cases() -> list[dict]:
 
 def audit_by_rid() -> dict:
     rows = {}
-    if AUDIT.exists():
-        for line in AUDIT.read_text(encoding="utf-8").splitlines():
+    for path in AUDIT:
+        if not path.exists():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
             try:
                 rec = json.loads(line)
                 rows[rec["request_id"]] = rec

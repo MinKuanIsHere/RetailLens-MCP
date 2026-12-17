@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from chat_backend import config
 from chat_backend.agent import run_agent
-from chat_backend.mcp_client import MCPClient
+from chat_backend.mcp_client import MultiMCPClient
 from server.auth import ACCOUNTS, issue_token
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -34,7 +34,7 @@ def accounts():
 
 @app.get("/api/tools")
 async def tools(user: str = Query(...)):
-    client = MCPClient(issue_token(_account(user)), config.MCP_URL)
+    client = MultiMCPClient(issue_token(_account(user)), config.MCP_URLS["guided"])
     try:
         return [t["name"] for t in await client.list_tools()]
     finally:
@@ -55,8 +55,9 @@ async def chat(user: str = Query(...), q: str = Query(..., max_length=500)):
 
 @app.get("/api/audit")
 def audit(request_id: str = Query(..., max_length=64)):
-    path = Path(config.AUDIT_LOG)
-    if not path.exists():
-        return []
-    with path.open(encoding="utf-8") as f:
-        return [json.loads(line) for line in f if request_id in line]
+    rows = []
+    for path in map(Path, config.AUDIT_LOGS):
+        if path.exists():
+            with path.open(encoding="utf-8") as f:
+                rows += [json.loads(line) for line in f if request_id in line]
+    return sorted(rows, key=lambda r: r.get("ts", ""))

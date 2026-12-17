@@ -7,7 +7,8 @@ import psycopg
 import pytest
 import yaml
 
-from chat_backend.mcp_client import MCPClient
+from chat_backend import config
+from chat_backend.mcp_client import MultiMCPClient
 from server.auth import issue_token
 from server.reference import TZ
 
@@ -19,12 +20,16 @@ TODAY = datetime.now(TZ).date()
 D = lambda n: str(TODAY - timedelta(days=n))  # noqa: E731  (n days ago, YYYY-MM-DD)
 
 
-def client(user: str | None) -> MCPClient:
-    return MCPClient(issue_token(user) if user else None)
+def client(user: str | None, variant: str = "guided") -> MultiMCPClient:
+    """One client over the three department servers, routing each call to the right one."""
+    return MultiMCPClient(issue_token(user) if user else None, config.MCP_URLS[variant])
 
 
-def reader_conn(db: str):
-    return psycopg.connect(dbname=db, user="mcp_reader", password="reader_pw", autocommit=True, **PG)
+READER_PASSWORDS = {"ops_reader": "ops_pw", "sales_reader": "sales_pw", "fin_reader": "fin_pw"}
+
+
+def reader_conn(db: str, account: str = "sales_reader"):
+    return psycopg.connect(dbname=db, user=account, password=READER_PASSWORDS[account], autocommit=True, **PG)
 
 
 def admin_conn(db: str):

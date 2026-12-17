@@ -1,9 +1,39 @@
 # One Postgres container hosting three logically separate databases
-# (inventory / sales / cost), each reached with a SELECT-only account.
+# (inventory / sales / cost), and one MCP server per department, each with its own
+# SELECT-only account that can reach only its department's databases.
 x-app-env: &app-env
   PGHOST: db
   PGPORT: "5432"
   JWT_SECRET: ${JWT_SECRET:-dev-only-retaillens-secret-change-me}
+
+# Shared by the six MCP servers: same image, differing only in DEPARTMENT, DB account and GUIDANCE.
+x-mcp: &mcp
+  build: .
+  command: uvicorn server.main:app --host 0.0.0.0 --port 8765
+  volumes: ["./logs:/app/logs"]
+  depends_on:
+    seed: { condition: service_completed_successfully }
+
+x-ops: &ops-env
+  <<: *app-env
+  DEPARTMENT: ops
+  PGUSER: ops_reader
+  PGPASSWORD: ops_pw
+  JITTER_MS: "20"          # random 0-20ms sleep per call to surface races
+
+x-sales: &sales-env
+  <<: *app-env
+  DEPARTMENT: sales
+  PGUSER: sales_reader
+  PGPASSWORD: sales_pw
+  JITTER_MS: "20"
+
+x-fin: &fin-env
+  <<: *app-env
+  DEPARTMENT: fin
+  PGUSER: fin_reader
+  PGPASSWORD: fin_pw
+  JITTER_MS: "20"
 
 services:
   db:
@@ -31,35 +61,37 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
-  mcp:
-    build: .
-    command: uvicorn server.main:app --host 0.0.0.0 --port 8765
-    environment:
-      <<: *app-env
-      PGUSER: mcp_reader
-      PGPASSWORD: reader_pw
-      JITTER_MS: "20"          # random 0-20ms sleep per call to surface races
-      AUDIT_LOG: /app/logs/audit.jsonl
-    ports: ["8765:8765"]
-    volumes: ["./logs:/app/logs"]
-    depends_on:
-      seed: { condition: service_completed_successfully }
+  # Guided servers: role guidance in tools/list, source and definitions in every result.
+  mcp_ops:
+    <<: *mcp
+    environment: { <<: *ops-env, AUDIT_LOG: /app/logs/audit-ops.jsonl }
+    ports: ["8771:8765"]
 
-  # The "before" condition of the metric-semantics experiment: same server, semantic layer off.
-  mcp_baseline:
-    build: .
-    command: uvicorn server.main:app --host 0.0.0.0 --port 8765
-    environment:
-      <<: *app-env
-      PGUSER: mcp_reader
-      PGPASSWORD: reader_pw
-      JITTER_MS: "20"
-      SEMANTIC_LAYER: "off"
-      AUDIT_LOG: /app/logs/audit-baseline.jsonl
-    ports: ["8766:8765"]
-    volumes: ["./logs:/app/logs"]
-    depends_on:
-      seed: { condition: service_completed_successfully }
+  mcp_sales:
+    <<: *mcp
+    environment: { <<: *sales-env, AUDIT_LOG: /app/logs/audit-sales.jsonl }
+    ports: ["8772:8765"]
+
+  mcp_fin:
+    <<: *mcp
+    environment: { <<: *fin-env, AUDIT_LOG: /app/logs/audit-fin.jsonl }
+    ports: ["8773:8765"]
+
+  # Baseline servers: the "before" condition of the experiment (same tools, no guidance layer).
+  mcp_ops_base:
+    <<: *mcp
+    environment: { <<: *ops-env, SEMANTIC_LAYER: "off", AUDIT_LOG: /app/logs/audit-ops-base.jsonl }
+    ports: ["8781:8765"]
+
+  mcp_sales_base:
+    <<: *mcp
+    environment: { <<: *sales-env, SEMANTIC_LAYER: "off", AUDIT_LOG: /app/logs/audit-sales-base.jsonl }
+    ports: ["8782:8765"]
+
+  mcp_fin_base:
+    <<: *mcp
+    environment: { <<: *fin-env, SEMANTIC_LAYER: "off", AUDIT_LOG: /app/logs/audit-fin-base.jsonl }
+    ports: ["8783:8765"]
 
   live_writer:
     build: .

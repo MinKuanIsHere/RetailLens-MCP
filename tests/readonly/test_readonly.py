@@ -3,7 +3,7 @@ import psycopg
 import pytest
 
 from tests.authz.test_integration import ARGS
-from tests.conftest import admin_conn, client, reader_conn
+from tests.conftest import MATRIX, admin_conn, client, reader_conn
 
 DBS = {"inventory": "stock_levels", "sales": "transactions", "cost": "purchase_costs"}
 
@@ -43,16 +43,18 @@ def baseline():
     return checksums()
 
 
-@pytest.mark.parametrize("db,table", DBS.items())
+@pytest.mark.parametrize("account,db", [(a, db) for a, dbs in MATRIX["db_accounts"].items() for db in dbs])
 @pytest.mark.parametrize("stmt", WRITES)
-def test_reader_account_cannot_write(live_writer_stopped, baseline, db, table, stmt):
-    with reader_conn(db) as conn:
+def test_reader_account_cannot_write(live_writer_stopped, baseline, account, db, stmt):
+    table = DBS[db]
+    with reader_conn(db, account=account) as conn:
         with pytest.raises((psycopg.errors.ReadOnlySqlTransaction, psycopg.errors.InsufficientPrivilege)):
             conn.execute(stmt.format(t=table, c=COL[table]))
 
 
-def test_reader_cannot_turn_read_only_off(live_writer_stopped, baseline):
-    with reader_conn("sales") as conn:
+@pytest.mark.parametrize("account", list(MATRIX["db_accounts"]))
+def test_reader_cannot_turn_read_only_off(live_writer_stopped, baseline, account):
+    with reader_conn("sales", account=account) as conn:
         conn.execute("SET default_transaction_read_only = off")
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute("DELETE FROM transactions")
