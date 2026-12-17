@@ -1,0 +1,23 @@
+# What a tool usually means for each role, appended to the tool's description in tools/list.
+# Guidance, not a rule: the agent still chooses the tool, follows the user when they ask for
+# something else, and asks back when unsure. Only roles that may use the tool get an entry,
+# and the text never names a tool the role cannot use (tests/unit/test_guidance.py).
+# zh is what the server returns; en is kept for the report.
+
+get_sales_statistics:
+  regional_manager:
+    zh: 對區域經理：「業績」通常指各店最近 7 個完整日的日營收中位數（median_daily_sales）；使用者另有所指時以使用者為準，不清楚就反問。
+    en: "For a regional manager: \"performance\" usually means the median daily revenue over the last 7 full days (median_daily_sales); if the user means something else, follow the user, and ask back when unclear."
+  accountant:
+    zh: 對會計：「業績」通常指本月至今的營收（period_total），並搭配財務部 MCP 的 get_gross_margin 毛利率。
+    en: "For an accountant: \"performance\" usually means month-to-date revenue (period_total), together with the gross margin rate from the Finance MCP's get_gross_margin."
+
+get_daily_sales_total:
+  store_manager:
+    zh: 對店長：「業績」通常指自己門市今天截至目前的營收總額；管理多家門市時，先問要看哪一家。
+    en: "For a store manager: \"performance\" usually means today's revenue so far at their own store; if they manage several stores, first ask which one."
+
+get_gross_margin:
+  accountant:
+    zh: 對會計：回答「業績」時，與銷售部 MCP 的本月營收一起提供毛利率。
+    en: "For an accountant: when answering about \"performance\", give the gross margin rate together with this month's revenue from the Sales MCP."

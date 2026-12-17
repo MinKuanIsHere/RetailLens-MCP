@@ -8,7 +8,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import ValidationError
 
-from server import audit, policy
+from server import audit, guidance, policy
 from server.departments import DEPARTMENT, DEPARTMENTS, TOOLS_HERE
 from server.common import ToolFail, validate_args
 from server.context import client_request_id, current_principal, current_request_id, rows_returned
@@ -25,7 +25,9 @@ def _outcome(code: str) -> str:
 class RetailLensMCP(FastMCP):
     async def list_tools(self):
         p = current_principal.get()
-        return [t for t in await super().list_tools()
+        # Guidance is added only after RBAC and department filtering, so it never reveals a hidden tool.
+        return [t.model_copy(update={"description": guidance.describe(t.name, t.description or "", p.role)})
+                for t in await super().list_tools()
                 if policy.can_use_tool(p, t.name) and t.name in TOOLS_HERE]
 
     async def call_tool(self, name: str, arguments: dict[str, Any]):
