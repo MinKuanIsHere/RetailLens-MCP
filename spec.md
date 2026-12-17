@@ -294,6 +294,24 @@ retaillens-mcp/
 
 通過標準：4 個劇本的畫面表現都符合預期，且工具軌跡的 request\_id 可在稽核 log 找到對應紀錄。
 
+## 指標語意層（2026-12-17 新增）
+
+**動機。** 各部門各有資料庫、API 與 MCP，同仁都問同一個 agent。兩人問「業績如何？」，agent 為兩人挑了同一個 MCP 的不同工具，
+一個回傳平均數、一個回傳中位數。兩個數字都正確，卻都只有數字本體，事後查證才發現差異。問題有三：問題本身模糊；agent 不知道
+提問者的需求；MCP 只回傳數字，沒有統計量、期間與計算方式。
+
+**設計**（詳見 `docs/superpowers/specs/2026-12-17-metric-semantics-design.md`）
+
+| 項目 | 內容 |
+| --- | --- |
+| A. 指標定義 | `server/metrics.yaml` 記錄每個銷售數字的統計方式、單位與公式；銷售工具以 `meta.definitions` 附上；`get_sales_statistics` 加回傳 `median_daily_sales` |
+| B. 角色預設定義 | `server/metric_profiles.yaml`：店長「業績」＝今日營收總額；區域經理＝最近 7 個完整日的日營收中位數；會計＝本月至今營收總額。新工具 `get_business_metric(term, …)` 由伺服器解析；兼任多店的店長或無法辨識的用語回傳 `NEEDS_CLARIFICATION` 與選項，由 agent 反問 |
+| 權限 | `get_business_metric` 需要 `sales` 來源，店長、區域經理、會計可用；明確指定的 `store_id`／`region` 仍受列級範圍限制 |
+| C. 改善前後實驗 | `mcp_baseline`（:8766，`SEMANTIC_LAYER=off`）為改善前；4 角色 × 3 問法 × 5 次 × 2 條件；以獨立 SQL 計算預期值；量測標註、一致性、符合度 |
+
+**結果（2026-12-17，`make experiment`）：** 標註 34/45 → 45/45；一致性 3/9 → 9/9；符合度 12/60 → 60/60。改善前的條件重現了不一致，
+但部分來自回答選擇列出哪些數字，而不只是工具選擇。報告新增 RQ5、H9–H10、圖 1（動機）、圖 3（改善前後）與附錄 G。
+
 ## 風險與未決事項
 
 | 風險 | 影響 | 對策 |

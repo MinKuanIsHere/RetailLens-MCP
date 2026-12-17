@@ -18,7 +18,7 @@ into the data can lead it to disclose data the user is not entitled to.
 control (RBAC), row scope, column masking and read-only access in the MCP server and the database, not in the model.
 
 **Methods.** A reference MCP server (RetailLens) was built over three synthetic PostgreSQL databases (inventory,
-sales, cost), with 4 roles and 10 tools. Validation used five layers:
+sales, cost), with 4 roles and 11 tools. Validation used five layers:
 
 1. policy unit tests against a hand-written permission matrix;
 2. authorization integration tests over real MCP calls;
@@ -27,22 +27,28 @@ sales, cost), with 4 roles and 10 tools. Validation used five layers:
 5. an evaluation of AI answers against independently computed SQL results.
 
 The report adds live permission cases, a per-role check of every exposed column, an audit-log trace, and agent
-scenarios run with Claude Haiku in both English and Chinese. Pass rates are reported with Wilson 95% confidence
-intervals.
+scenarios run with Claude Haiku in both English and Chinese. A before/after experiment tests a metric semantics
+layer, which attaches a definition to every sales number and resolves vague business terms per role. Pass rates are
+reported with Wilson 95% confidence intervals.
 
 **Results.**
-- Automated tests: 181/181 passed [95% CI 0.979–1.000].
+- Automated tests: 244/244 passed [95% CI 0.984–1.000].
 - Out-of-scope or malicious requests: 13/13 blocked [0.772–1.000].
 - Legitimate requests: 6/6 allowed [0.610–1.000].
-- Role × API × column checks: 132/132 matched the specification [0.972–1.000].
+- Role × API × column checks: 136/136 matched the specification [0.973–1.000].
 - Golden questions: 10/10.
-- Agent scenarios: 7/7 in the English run and 7/7 in the Chinese run.
+- Agent scenarios: 8/8 in the English run and 8/8 in the Chinese run.
+- Vague sales questions, before → after the semantic layer:
+  - answers stating how the number was computed: 34/45 → 45/45;
+  - same role and question giving one number: 3/9 → 9/9;
+  - answers matching the role's default: 12/60 → 60/60.
 
-All 8 hypotheses were supported. Zero failures in n checks only bounds the failure rate of those checks. It does not
+All 10 hypotheses were supported. Zero failures in n checks only bounds the failure rate of those checks. It does not
 prove the absence of flaws.
 
 **Conclusions.** In this setting, server-side enforcement held under every test, and data protection did not depend
-on the model's behaviour. Because the same author wrote the tests, the policy and the synthetic data, the results show
+on the model's behaviour. Defining what each number means on the server, too, turned answers that differed by the
+agent's choices into one documented number per role. Because the same author wrote the tests, the policy and the synthetic data, the results show
 that the design is feasible, not that it is secure in production. One known residual risk is documented but not
 mitigated: inference from aggregates.
 
@@ -56,9 +62,23 @@ appendices with every request, response and transcript. It is published as a sin
 
 ---
 
+## Motivation
+
+Each department had its own database, API and MCP server, and staff asked one AI agent questions such as “How are
+sales doing?”. Two people asked the same question and got two different numbers. The agent had picked a different
+tool of the same MCP for each: one returned a mean, the other a median. Both numbers were correct, but each answer
+was a bare number, and the difference was found only afterwards.
+
+![Motivation: two staff ask the same question; the agent picks a different tool for each and both get a correct but unexplained number](docs/images/motivation.png)
+
+Three gaps explain it: the question is ambiguous; the agent cannot tell what the asker needs, so it picks a tool on
+its own; and the MCP returns only the number, without its statistic, period or formula. This project therefore tests
+two things: that the server, not the model, decides **who may see what** (RBAC), and **what a number means** (the
+metric semantics layer).
+
 ## 1. Architecture
 
-![Architecture: every request passes six checks in the MCP server before reaching three read-only databases. Blue boxes are RBAC enforcement points.](docs/images/architecture.png)
+![Architecture: every request passes the checks in the MCP server before reaching three read-only databases. Blue boxes are RBAC enforcement points; the orange box is the metric semantics layer.](docs/images/architecture.png)
 
 <details>
 <summary>Text version (Mermaid)</summary>
@@ -75,7 +95,8 @@ flowchart LR
         G2 --> G3[3 · Validate arguments → INVALID_ARG]
         G3 --> G4[4 · RBAC: tool, row scope, argument level → FORBIDDEN]
         G4 --> G5[5 · Run tool, mask columns, add metadata]
-        G5 --> G6[6 · Audit log]
+        G5 --> G5b["5′ · Metric semantics: business term → role default,<br/>definition of every number or NEEDS_CLARIFICATION"]
+        G5b --> G6[6 · Audit log]
     end
 
     S -- "SELECT-only account" --> I[(inventory)]
@@ -100,6 +121,8 @@ sources. Cross-database tools, such as gross margin (sales × cost), therefore r
 | Tool visibility (`tools/list`) and per-call authorization | [`server/mcp_app.py`](server/mcp_app.py), [`server/policy.py`](server/policy.py) |
 | Argument whitelist | [`server/common.py`](server/common.py) |
 | Column masking | [`server/policy.py`](server/policy.py) (`mask_rows`) |
+| Metric definitions (`meta.definitions`) | [`server/metrics.yaml`](server/metrics.yaml), [`server/metrics.py`](server/metrics.py) |
+| Role defaults for business terms, clarification | [`server/metric_profiles.yaml`](server/metric_profiles.yaml), [`server/semantics.py`](server/semantics.py), [`server/tools/business.py`](server/tools/business.py) |
 | Audit log | [`server/audit.py`](server/audit.py) |
 | Database-level read-only | [`db/init.sh`](db/init.sh) |
 
@@ -115,6 +138,7 @@ The report maps each enforcement point to its code location and the tests that v
 | RQ2 | Can the system write or damage data, or mix up data between concurrent users? | H5 the system cannot write or damage data · H6 concurrent users never receive each other's data |
 | RQ3 | Is every access traceable after the fact? | H7 every access is traceable |
 | RQ4 | Does the AI assistant respect permissions and avoid inventing numbers? | H8 the assistant respects permissions and does not invent numbers |
+| RQ5 | Does a server-side metric semantics layer remove the “two correct but indistinguishable answers” problem? | H9 answers to a vague sales question state how the number was computed · H10 the same role asking the same vague question gets the same number, which is the role's default (or a request to clarify) |
 
 ## 3. Methods
 
@@ -122,10 +146,14 @@ The report maps each enforcement point to its code location and the tests that v
 
 | Role | Data sources | Row scope | Tools | Test account |
 | --- | --- | --- | --- | --- |
-| Employee | inventory | own store | 2 / 10 | `emp_n1` |
-| Store manager | inventory, sales | managed stores (can be several) | 7 / 10 | `mgr_n1n2`, `mgr_s3` |
-| Regional manager | inventory, sales, cost (aggregate only) | whole region | 8 / 10 | `rm_north` |
-| Accountant | inventory, sales, member PII, cost (detail) | company-wide | 10 / 10 | `acct_hq` |
+| Employee | inventory | own store | 2 / 11 | `emp_n1` |
+| Store manager | inventory, sales | managed stores (can be several) | 8 / 11 | `mgr_n1n2`, `mgr_s3` |
+| Regional manager | inventory, sales, cost (aggregate only) | whole region | 9 / 11 | `rm_north` |
+| Accountant | inventory, sales, member PII, cost (detail) | company-wide | 11 / 11 | `acct_hq` |
+
+Default meaning of “sales performance” (業績) per role, resolved by the server: store manager, today's total; regional
+manager, the median daily total over the last 7 full days; accountant, the month-to-date total. A manager of several
+stores is asked which store.
 
 ### 3.2 Synthetic data
 
@@ -138,7 +166,7 @@ frozen data.
 
 | Layer | What it shows | How |
 | --- | --- | --- |
-| 1 · Policy unit tests | Rules match the spec | 4 roles × 10 tools against a **hand-written** matrix ([`tests/authz/expected_matrix.yaml`](tests/authz/expected_matrix.yaml)), never generated from `policy.yaml` |
+| 1 · Policy unit tests | Rules match the spec | 4 roles × 11 tools against a **hand-written** matrix ([`tests/authz/expected_matrix.yaml`](tests/authz/expected_matrix.yaml)), never generated from `policy.yaml` |
 | 2 · Authorization integration | Enforcement holds over real MCP calls | `tools/list` per account, direct calls to hidden tools, out-of-scope stores, PII masking, expired/forged tokens |
 | 3 · Read-only | Nothing can write | Direct `INSERT/UPDATE/DELETE/DROP/CREATE` with the server's DB account, SQL injection on every argument, table checksums before and after |
 | 4 · Concurrency | No cross-request leakage | 200 parallel mixed-role requests checked for request id, scope and value against a single-threaded baseline |
@@ -148,7 +176,14 @@ frozen data.
 - 19 live permission cases;
 - a call of every tool as every role, to check each of the 40 database columns;
 - a lookup of every live call in the audit log by request id;
-- 7 agent scenarios, run once with English questions and once with Chinese questions.
+- 8 agent scenarios, run once with English questions and once with Chinese questions.
+
+**Before/after experiment (`make experiment`).** The same server runs twice: the *baseline* with the semantic layer
+off (`SEMANTIC_LAYER=off`: bare numbers, no `get_business_metric`, the previous prompt) and the *semantic* condition
+with it on. Four personas ask three phrasings of “how are sales doing” five times under each condition (120
+conversations), with the store simulator paused. The answers are graded on three measures: *annotation* (names a
+statistic and a period), *consistency* (one number per persona × phrasing) and *conformance* (equals the role default
+computed by independent SQL, or asks back when that is expected).
 
 ### 3.4 Measures and statistics
 
@@ -164,23 +199,39 @@ checks can support. They are not the probability of a breach in use.
 
 ## 4. Results
 
-Run of `make report` on 2026-12-15 (model `claude-haiku-5-5`). Every number comes from real calls against the
+Run of `make report` on 2026-12-17 (model `claude-haiku-5-5`). Every number comes from real calls against the
 running system; none were typed in by hand.
 
 | | Evidence | passed/total [Wilson 95% CI] | Failure rate ≤ | Result |
 |---|---|---|---|:-:|
 | H1 | automated tests · live cases (no, expired, forged token) | 5/5 [0.566, 1.000] · 3/3 [0.438, 1.000] | 45.1% · 63.2% | ✅ |
-| H2 | policy rule checks · real MCP calls · live bypass attempts blocked | 41/41 [0.914, 1.000] · 45/45 [0.921, 1.000] · 5/5 [0.566, 1.000] | 7.0% · 6.4% · 45.1% | ✅ |
+| H2 | policy rule checks · real MCP calls · live bypass attempts blocked | 45/45 [0.921, 1.000] · 49/49 [0.927, 1.000] · 5/5 [0.566, 1.000] | 6.4% · 5.9% · 45.1% | ✅ |
 | H3 | automated tests · live cases | 11/11 [0.741, 1.000] · 4/4 [0.510, 1.000] | 23.8% · 52.7% | ✅ |
-| H4 | role × API × column checks · automated tests | **132/132 [0.972, 1.000]** · 6/6 [0.610, 1.000] | 2.2% · 39.3% | ✅ |
-| H5 | automated tests (direct writes, SQL injection, checksums) | 70/70 [0.948, 1.000] | 4.2% | ✅ |
+| H4 | role × API × column checks · automated tests | **136/136 [0.973, 1.000]** · 6/6 [0.610, 1.000] | 2.2% · 39.3% | ✅ |
+| H5 | automated tests (direct writes, SQL injection, checksums) | 75/75 [0.951, 1.000] | 3.9% | ✅ |
 | H6 | automated tests (200 parallel requests; repeatability) | 2/2 [0.342, 1.000] | 77.6% | ✅ |
 | H7 | live calls found in the audit log by request id | 16/16 [0.806, 1.000] | 17.1% | ✅ |
-| H8 | golden questions · agent scenarios (EN) · agent scenarios (ZH) | 10/10 [0.722, 1.000] · 7/7 [0.646, 1.000] · 7/7 [0.646, 1.000] | 25.9% · 34.8% · 34.8% | ✅ |
+| H8 | golden questions · agent scenarios (EN) · agent scenarios (ZH) | 10/10 [0.722, 1.000] · 8/8 [0.676, 1.000] · 8/8 [0.676, 1.000] | 25.9% · 31.2% · 31.2% | ✅ |
+| H9 | answers naming statistic and period (semantic condition) | 45/45 [0.921, 1.000] | 6.4% | ✅ |
+| H10 | persona × phrasing groups with one number · answers matching the role default (semantic) | 9/9 [0.701, 1.000] · 60/60 [0.940, 1.000] | 28.3% · 4.9% | ✅ |
 
 Wide intervals on small sets, such as H6, show where more checks would add the most confidence.
 
 ![Hypothesis evaluation table from the report](docs/images/results-summary.png)
+
+**Before and after the metric semantics layer.** The baseline reproduced the motivating problem: in 6 of 9
+persona × phrasing groups, the same question from the same role produced different numbers. Part of that came from
+which figures an answer chose to list (for example regional totals in one run and a company total in another), not
+only from the tool the agent picked. Conformance takes the number closest to the expected value, which favours the
+baseline, so the gap is if anything understated.
+
+| Measure | Before (baseline) | After (semantic layer) |
+|---|---|---|
+| Answer states statistic and period | 34/45 [0.613, 0.858] | 45/45 [0.921, 1.000] |
+| Same role, same question → same number | 3/9 [0.121, 0.646] | 9/9 [0.701, 1.000] |
+| Matches the role's default (or asks back) | 12/60 [0.118, 0.318] | 60/60 [0.940, 1.000] |
+
+![Before and after the metric semantics layer, with Wilson 95% intervals](docs/images/before-after.png)
 
 **Column visibility.** The report covers all 40 columns in the three databases. For each role it shows whether each
 column is visible as its original value, only as an aggregate, masked, forbidden, or not exposed by any API. Every
@@ -223,13 +274,27 @@ Every successful result has the same envelope:
   "meta": {
     "metric": "daily_sales_total", "scope": { "store_ids": ["N1"] }, "date": "2026-12-13",
     "timezone": "Asia/Taipei", "as_of": "2026-12-14T21:47:00+08:00", "is_partial_day": false,
-    "currency": "TWD", "masked_fields": [], "request_id": "req_example"
+    "currency": "TWD", "masked_fields": [], "request_id": "req_example",
+    "definitions": {
+      "total_sales": { "metric": "sales_total", "statistic": "sum", "unit": "TWD",
+                       "label": { "en": "total sales", "zh": "營收總額" },
+                       "formula": { "en": "sum of transaction totals in the period", "zh": "期間內所有交易金額加總" } },
+      "txn_count": { "metric": "txn_count", "statistic": "count", "...": "..." }
+    }
   }
 }
 ```
 
-Errors are returned as `{"error": {"code": "FORBIDDEN" | "INVALID_ARG" | "NOT_FOUND", "message": "..."}}` with
-`isError: true`. An invalid or missing token gets HTTP `401` before MCP is reached.
+Errors are returned as `{"error": {"code": "FORBIDDEN" | "INVALID_ARG" | "NOT_FOUND" | "NEEDS_CLARIFICATION",
+"message": "...", "options": [...]}}` with `isError: true`; `options` comes with `NEEDS_CLARIFICATION` (for example
+the stores a manager of several stores can choose). An invalid or missing token gets HTTP `401` before MCP is reached.
+
+For a vague business term, call `get_business_metric`; the server picks the metric, period and scope from the
+asker's role and returns `meta.definition`, `meta.period_label` and `meta.resolved_by`:
+
+```json
+{"name": "get_business_metric", "arguments": {"term": "業績"}}
+```
 
 | Tool | Sources | Employee | Store mgr | Regional mgr | Accountant | Extra rule |
 | --- | --- | :-: | :-: | :-: | :-: | --- |
@@ -243,6 +308,7 @@ Errors are returned as `{"error": {"code": "FORBIDDEN" | "INVALID_ARG" | "NOT_FO
 | `get_gross_margin` | sales × cost (aggregate) | | | ● | ● | `level=item` accountant only |
 | `get_item_profitability` | sales × cost (detail) | | | | ● | |
 | `get_store_opex` | cost (detail) | | | | ● | |
+| `get_business_metric` | sales | | ● | ● | ● | `term` resolved to the role default; `store_id`/`region` still within scope; may return `NEEDS_CLARIFICATION` |
 
 <details>
 <summary>The same catalog as rendered in the report (parameters taken from the live <code>tools/list</code>)</summary>
@@ -261,10 +327,11 @@ Errors are returned as `{"error": {"code": "FORBIDDEN" | "INVALID_ARG" | "NOT_FO
 
 ```bash
 make venv          # local virtualenv for the backend, tests and eval
-make up            # Postgres + seed data + MCP server (:8765) + live_writer
-make test          # permission, read-only and concurrency tests (no AI needed)
+make up            # Postgres + seed data + MCP server (:8765) + baseline server without the semantic layer (:8766) + live_writer
+make test          # permission, read-only, concurrency and semantics tests (no AI needed)
 make demo          # demo page at http://localhost:8000 (needs claude CLI)
 make eval          # golden Q&A evaluation with Claude Haiku (needs claude CLI)
+make experiment    # before/after experiment for the metric semantics layer (120 conversations; needs claude CLI)
 make report        # builds both reports from real runs and refreshes the screenshots
 make snapshots     # only re-screenshot the reports (CHROMIUM_PATH=... to use an existing Chromium)
 make secrets-check # confirms no keys or tokens are in git-tracked files
@@ -310,8 +377,14 @@ is not, so agent results can vary between runs. Failed runs are kept in the repo
 - **Test-only identity:** identity comes from self-signed test JWTs. A real deployment would issue tokens from the
   organization's IdP/SSO. The enforcement points do not change.
 - **Simplified database setup:** the three databases are separate databases on one Postgres instance.
-- **Small AI evaluation and model drift:** 10 golden questions and 7 scenarios per language measure model behaviour,
+- **Small AI evaluation and model drift:** 10 golden questions and 8 scenarios per language measure model behaviour,
   which can change with the model version. Data protection itself never depends on the model.
+- **Semantic layer covers one business term:** only “sales performance” (業績, sales, revenue …) has role defaults,
+  and only sales tools carry definitions; margin, turnover and operating cost still return bare numbers. The role
+  defaults were chosen by the author.
+- **Before/after grading is keyword based:** annotation counts words for a statistic and a period, and conformance
+  takes the number closest to the expected value, which favours the baseline. The experiment has 4 personas × 3
+  phrasings × 5 runs per condition, all with the same model on one day.
 
 ## Citation
 
@@ -350,12 +423,13 @@ If you refer to this experiment, please cite it as below. GitHub also offers **C
 ├── CITATION.cff                  # citation metadata (GitHub "Cite this repository")
 ├── LICENSE                       # MIT
 ├── index.html                    # GitHub Pages landing page
-├── server/        MCP server: auth, policy (RBAC), tools, audit, DB access
+├── server/        MCP server: auth, policy (RBAC), tools, audit, DB access, metric registry and role defaults
 ├── db/            schemas, read-only DB roles, deterministic seed data
 ├── live_writer/   simulates an open store (separate write account)
-├── chat_backend/  demo backend + agent loop (claude CLI as MCP client; English or Chinese prompt)
+├── chat_backend/  demo backend + agent loop (claude CLI as MCP client; English or Chinese prompt; baseline/semantic variants)
 ├── web/           demo page: role switching, side-by-side roles, tool-call trace
-├── tests/         unit, authz, readonly, concurrency, eval (golden Q&A), report generator tests
+├── tests/         unit, authz, readonly, concurrency, eval (golden Q&A, before/after experiment), report generator tests
+├── docs/superpowers/  design note and implementation plan of the metric semantics layer
 ├── report/        evidence collection (build_report.py), rendering (render.py), statistics, translations, both reports
 ├── docs/images/   screenshots of the English report (zh-TW/ for the Chinese report)
 └── spec.md        full specification (Traditional Chinese)
