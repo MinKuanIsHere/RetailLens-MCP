@@ -20,8 +20,8 @@ abstract: >-
   not audited for real-world use.
 authors:
   - alias: MinKuanIsHere
-repository-code: "https://github.com/MinKuanIsHere/RetailLens-MCP"
-url: "https://minkuanishere.github.io/RetailLens-MCP/"
+repository-code: "https://github.com/MinKuanIsHere/retaillens-mcp-lab"
+url: "https://minkuanishere.github.io/retaillens-mcp-lab/"
 license: MIT
 date-released: "2026-12-17"
 keywords:

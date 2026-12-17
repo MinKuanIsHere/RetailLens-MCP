@@ -28,7 +28,7 @@ ROLE_USER = {"employee": "emp_n1", "store_manager": "mgr_n1n2", "regional_manage
 
 TITLE = ("Same Question, Different People: Role-Guided Tool Choice Across Department MCP Servers",
          "同一個問題、不同的人：跨部門 MCP 伺服器的角色引導工具選擇")
-REPO = "https://github.com/MinKuanIsHere/RetailLens-MCP"
+REPO = "https://github.com/MinKuanIsHere/retaillens-mcp-lab"
 
 
 def loc(path: str, pattern: str) -> str:

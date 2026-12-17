@@ -1,6 +1,6 @@
 # 同一個問題、不同的人：跨部門 MCP 伺服器的角色引導工具選擇
 
-[English](README.md) | **繁體中文** · 📊 **報告：[English](https://minkuanishere.github.io/RetailLens-MCP/report/report.html) · [繁體中文](https://minkuanishere.github.io/RetailLens-MCP/report/report.zh-TW.html)**
+[English](README.md) | **繁體中文** · 📊 **報告：[English](https://minkuanishere.github.io/retaillens-mcp-lab/report/report.html) · [繁體中文](https://minkuanishere.github.io/retaillens-mcp-lab/report/report.zh-TW.html)**
 
 > [!WARNING]
 > **本專案為個人驗證實驗，並非正式服務。** 它不是產品，未經獨立稽核，與任何公司無關；所有門市、會員與數字皆為合成資料。
@@ -39,8 +39,8 @@ agent 不知道提問的是誰就挑了工具，而每個回答都只有數字�
 **關鍵字：** Model Context Protocol · AI 代理 · 工具選擇 · 角色權限控管 · 回答來源說明
 
 完整報告包含方法、編號圖表、信賴區間、討論、參考文獻，以及收錄每一筆請求、回應與對話紀錄的附錄，中英文各為單一頁面：
-**[English](https://minkuanishere.github.io/RetailLens-MCP/report/report.html)** ·
-**[繁體中文](https://minkuanishere.github.io/RetailLens-MCP/report/report.zh-TW.html)**
+**[English](https://minkuanishere.github.io/retaillens-mcp-lab/report/report.html)** ·
+**[繁體中文](https://minkuanishere.github.io/retaillens-mcp-lab/report/report.zh-TW.html)**
 （原始檔：[`report/report.html`](report/report.html)、[`report/report.zh-TW.html`](report/report.zh-TW.html)）。
 
 ---
@@ -368,7 +368,7 @@ make down
   title        = {Same Question, Different People: Role-Guided Tool Choice
                   Across Department MCP Servers},
   year         = {2026},
-  howpublished = {\url{https://github.com/MinKuanIsHere/RetailLens-MCP}},
+  howpublished = {\url{https://github.com/MinKuanIsHere/retaillens-mcp-lab}},
   note         = {Personal experiment report, not peer-reviewed}
 }
 ```

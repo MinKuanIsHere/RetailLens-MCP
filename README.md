@@ -1,6 +1,6 @@
 # Same Question, Different People: Role-Guided Tool Choice Across Department MCP Servers
 
-**English** | [繁體中文](README.zh-TW.md) · 📊 **Report: [English](https://minkuanishere.github.io/RetailLens-MCP/report/report.html) · [繁體中文](https://minkuanishere.github.io/RetailLens-MCP/report/report.zh-TW.html)**
+**English** | [繁體中文](README.zh-TW.md) · 📊 **Report: [English](https://minkuanishere.github.io/retaillens-mcp-lab/report/report.html) · [繁體中文](https://minkuanishere.github.io/retaillens-mcp-lab/report/report.zh-TW.html)**
 
 > [!WARNING]
 > **This is a personal validation experiment, not a production service.** It is not a product, has not been
@@ -50,8 +50,8 @@ experiment covers five cases, one question and one model, and the guidance was w
 
 The full report has methods, numbered figures and tables, confidence intervals, discussion, references and
 appendices with every request, response and transcript. It is published as a single page in each language:
-**[English](https://minkuanishere.github.io/RetailLens-MCP/report/report.html)** ·
-**[繁體中文](https://minkuanishere.github.io/RetailLens-MCP/report/report.zh-TW.html)**
+**[English](https://minkuanishere.github.io/retaillens-mcp-lab/report/report.html)** ·
+**[繁體中文](https://minkuanishere.github.io/retaillens-mcp-lab/report/report.zh-TW.html)**
 (source: [`report/report.html`](report/report.html), [`report/report.zh-TW.html`](report/report.zh-TW.html)).
 
 ---
@@ -414,7 +414,7 @@ If you refer to this experiment, please cite it as below. GitHub also offers **C
   title        = {Same Question, Different People: Role-Guided Tool Choice
                   Across Department MCP Servers},
   year         = {2026},
-  howpublished = {\url{https://github.com/MinKuanIsHere/RetailLens-MCP}},
+  howpublished = {\url{https://github.com/MinKuanIsHere/retaillens-mcp-lab}},
   note         = {Personal experiment report, not peer-reviewed}
 }
 ```
