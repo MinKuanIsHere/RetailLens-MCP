@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RetailLens MCP: Validating RBAC Behind an MCP Server</title>
+<title>RetailLens MCP: Role-Guided Tool Choice Across Department MCP Servers</title>
 <style>
 :root{color-scheme:light;--surface:#fff;--page:#f9f9f9;--ink:#191919;--ink2:#666;--border:rgba(11,11,11,.10);--link:#257de0;
 --warn-bg:#fff4e5;--warn-bd:#f18a59;--warn-ink:#7a3200}
@@ -28,13 +28,17 @@ footer{color:var(--ink2);font-size:12.5px;margin-top:28px}
 </head>
 <body>
 <main>
-  <h1>Defence in Depth for LLM Data Access: Validating Role-Based Access Control Behind an MCP Server</h1>
-  <p class="sub">An AI assistant queries three synthetic retail databases only through an MCP server that enforces
-  identity, RBAC, row scope, column masking and read-only access.<br>
-  AI 助理只能透過 MCP 伺服器查詢三個合成零售資料庫，由伺服器強制執行身分、RBAC、列級範圍、欄位遮蔽與唯讀存取。</p>
-  <p class="sub">It started when two people asked the same AI “How are sales doing?” and got two correct but different
-  numbers, a mean and a median, with no explanation. The server therefore also defines what each number means.<br>
-  起點是兩位同仁問同一個 AI「業績如何？」，卻得到兩個都正確、卻不同的數字（平均數與中位數），而且沒有說明。因此伺服器也負責定義每個數字的意義。</p>
+  <h1>Same Question, Different People: Role-Guided Tool Choice Across Department MCP Servers</h1>
+  <p class="sub">Five people ask an AI agent “How is performance?” through three department MCP servers. Each server
+  describes its tools for the caller's role; the agent still chooses, asks back when the question is unclear, and
+  states tool, source and meaning.<br>
+  五個人透過三個部門 MCP 伺服器問 AI agent「業績如何？」。每個伺服器依呼叫者的角色描述工具；agent 仍自己選擇，
+  問題不明確時先反問，並說明工具、來源與意義。</p>
+  <p class="sub">Before → after: answers fitting the asker 6/20 → 20/20; two-store manager asked which store 0/5 → 5/5;
+  answers stating tool, source and meaning 0/20 → 10/20. Permission controls (RBAC, row scope, masking, read-only) are
+  verified as prerequisites.<br>
+  改善前 → 後：符合提問者需要的回答 6/20 → 20/20；兼任兩店的店長被反問 0/5 → 5/5；說明工具、來源與意義的回答 0/20 → 10/20。
+  權限控管（RBAC、列範圍、遮蔽、唯讀）作為前提條件驗證。</p>
 
   <div class="disc" role="note">
     <b>⚠ Personal experiment — not a production service · 個人實驗，並非正式服務</b>
@@ -55,7 +59,7 @@ footer{color:var(--ink2);font-size:12.5px;margin-top:28px}
   </div>
 
   <figure>
-    <img src="docs/images/architecture.png" alt="Architecture: user, chat backend and AI assistant call an MCP server that applies six checks before three read-only databases">
+    <img src="docs/images/method.png" alt="Method: five people ask the same question; each department server adds role guidance to tools/list, and the agent chooses, asks back when unclear, and explains every number">
   </figure>
 
   <footer>

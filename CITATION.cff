@@ -4,28 +4,29 @@ message: >-
   It is a personal experiment report and has not been peer-reviewed.
 type: software
 title: >-
-  Defence in Depth for LLM Data Access: Validating Role-Based Access Control
-  Behind an MCP Server
+  Same Question, Different People: Role-Guided Tool Choice Across Department
+  MCP Servers
 abstract: >-
-  A personal validation experiment of an architecture in which an LLM assistant
-  reaches three synthetic retail databases only through an MCP server that
-  enforces authentication, role-based access control, row scope, column masking,
-  read-only database access and audit logging. Validation covers policy unit
-  tests, authorization integration tests over real MCP calls, read-only and
-  concurrency tests, live permission cases, per-role column checks and an AI
-  evaluation, with agent scenarios run in English and Chinese. Pass rates are
+  A personal validation experiment in which an AI agent answers staff questions
+  through three department MCP servers (operations, sales, finance) over
+  synthetic retail databases. Each server describes its tools for the caller's
+  role in tools/list and attaches source and definitions to every result; the
+  agent still chooses the tools, asks back when the question is unclear for
+  the asker, and states tool, source and meaning. A before/after experiment with
+  five cases measures fit, consistency, ask-back and explanation; role-based
+  access control, row scope, column masking, read-only access, concurrency,
+  audit and safe AI behaviour are verified as prerequisites. Proportions are
   reported with Wilson 95% confidence intervals. Not a production service and
-  not audited for real-world security use.
+  not audited for real-world use.
 authors:
   - alias: MinKuanIsHere
 repository-code: "https://github.com/MinKuanIsHere/RetailLens-MCP"
 url: "https://minkuanishere.github.io/RetailLens-MCP/"
 license: MIT
-date-released: "2026-12-15"
+date-released: "2026-12-17"
 keywords:
-  - LLM security
   - Model Context Protocol
-  - role-based access control
-  - data masking
-  - defence in depth
   - AI agents
+  - tool selection
+  - role-based access control
+  - answer provenance
