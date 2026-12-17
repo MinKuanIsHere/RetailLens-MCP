@@ -12,9 +12,9 @@ _JITTER_MS = float(os.environ.get("JITTER_MS", 0))
 
 
 class ToolFail(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, details: dict | None = None):
         super().__init__(message)
-        self.code, self.message = code, message
+        self.code, self.message, self.details = code, message, details
 
 
 _FORMATS = {
