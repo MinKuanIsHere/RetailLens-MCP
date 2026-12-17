@@ -1,5 +1,6 @@
 """Cross-database tools. Joins happen in Python because the databases are separate."""
 from server.common import ToolFail, date_range, day_bounds_utc, envelope, jitter, num, resolve_scope, today
+from server.context import current_principal
 from server.db import fetch
 from server.mcp_app import mcp
 from server.reference import STORES
@@ -61,7 +62,7 @@ async def get_gross_margin(start_date: str, end_date: str, store_id: str | None 
     定義：revenue 營收、cogs 銷貨成本 = Σ 件數 × 單位進貨成本、gross_margin = revenue − cogs、
     gross_margin_rate = gross_margin / revenue（0–1 小數）。金額單位：新台幣元。"""
     await jitter()
-    store_ids, scope = resolve_scope(store_id, region)
+    store_ids, scope = resolve_scope(store_id, region, current_principal.get())
     sales, s, e = await item_sales(store_ids, start_date, end_date)
     costs = await unit_costs()
     buckets: dict = {}

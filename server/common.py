@@ -10,10 +10,9 @@ from server.reference import REGIONS, STORES, TZ
 
 _JITTER_MS = float(os.environ.get("JITTER_MS", 0))
 
-# SEMANTIC_LAYER=off runs the "before" condition of the experiment: bare numbers, no business-term tool.
+# SEMANTIC_LAYER=off runs the "before" condition of the experiment: bare numbers without definitions.
 SEMANTIC_LAYER = os.environ.get("SEMANTIC_LAYER", "on").lower() != "off"
-SEMANTIC_TOOLS = {"get_business_metric"}
-_SEMANTIC_META = ("definitions", "definition", "period_label", "resolved_by")
+_SEMANTIC_META = ("definitions",)
 
 
 class ToolFail(Exception):
@@ -31,8 +30,6 @@ _FORMATS = {
     "end_date": lambda v: _is_date(v),
     "month": lambda v: re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", v) is not None,
     "level": lambda v: v in ("store", "region", "item"),
-    # Free text that never reaches SQL, but still whitelisted: words, spaces, CJK and ending punctuation only.
-    "term": lambda v: re.fullmatch(r"[\w\s一-鿿？?。!！]{1,40}", v) is not None,
 }
 
 
@@ -56,7 +53,11 @@ def validate_args(args: dict) -> None:
             raise ToolFail("INVALID_ARG", "limit 必須是 1–50 的整數")
 
 
-def resolve_scope(store_id: str | None, region: str | None) -> tuple[list[str], dict]:
+def resolve_scope(store_id: str | None, region: str | None, principal=None) -> tuple[list[str], dict]:
+    """A caller who manages several stores and names none is asked which one; nobody else gets a default."""
+    if not store_id and not region and principal is not None and len(principal.store_ids) > 1:
+        options = sorted(principal.store_ids)
+        raise ToolFail("NEEDS_CLARIFICATION", f"請指定門市：{', '.join(options)}", {"options": options})
     if bool(store_id) == bool(region):
         raise ToolFail("INVALID_ARG", "請提供 store_id 或 region 其中一個")
     if store_id:

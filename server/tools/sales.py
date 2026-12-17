@@ -38,7 +38,7 @@ async def get_daily_sales_total(date: str, store_id: str | None = None, region: 
     meta.is_partial_day=true 表示當天尚未結束，數字只算到 meta.as_of。
     meta.definitions 說明每個數字的統計方式與計算公式。"""
     await jitter()
-    store_ids, scope = resolve_scope(store_id, region)
+    store_ids, scope = resolve_scope(store_id, region, current_principal.get())
     d = Date.fromisoformat(date)
     totals = (await daily_totals(store_ids, d, d))[d]
     return envelope(totals, "daily_sales_total", scope, 1, date=date, is_partial_day=d >= today(),
@@ -54,7 +54,7 @@ async def get_sales_statistics(start_date: str, end_date: str, store_id: str | N
     回傳金額單位：新台幣元。沒有交易的日子以 0 計入平均與中位數。
     meta.definitions 說明每個數字的統計方式與計算公式。"""
     await jitter()
-    store_ids, scope = resolve_scope(store_id, region)
+    store_ids, scope = resolve_scope(store_id, region, current_principal.get())
     s, e = date_range(start_date, end_date)
     days = await daily_totals(store_ids, s, e)
     best = max(days, key=lambda d: days[d]["total_sales"])
@@ -78,7 +78,7 @@ async def get_top_items(start_date: str, end_date: str, store_id: str | None = N
     用途：「賣最好的商品」。不適用：毛利排行（需成本權限）、庫存週轉。
     回傳：units_sold 件數、revenue 營收（新台幣元）。"""
     await jitter()
-    store_ids, scope = resolve_scope(store_id, region)
+    store_ids, scope = resolve_scope(store_id, region, current_principal.get())
     s, e = date_range(start_date, end_date)
     lo, hi = day_bounds_utc(s, e)
     rows = await fetch("sales",

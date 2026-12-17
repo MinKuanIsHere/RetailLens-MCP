@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from server import audit, policy
 from server.departments import DEPARTMENT, DEPARTMENTS, TOOLS_HERE
-from server.common import SEMANTIC_LAYER, SEMANTIC_TOOLS, ToolFail, validate_args
+from server.common import ToolFail, validate_args
 from server.context import client_request_id, current_principal, current_request_id, rows_returned
 
 
@@ -26,8 +26,7 @@ class RetailLensMCP(FastMCP):
     async def list_tools(self):
         p = current_principal.get()
         return [t for t in await super().list_tools()
-                if policy.can_use_tool(p, t.name) and t.name in TOOLS_HERE
-                and (SEMANTIC_LAYER or t.name not in SEMANTIC_TOOLS)]
+                if policy.can_use_tool(p, t.name) and t.name in TOOLS_HERE]
 
     async def call_tool(self, name: str, arguments: dict[str, Any]):
         p = current_principal.get()
@@ -39,8 +38,6 @@ class RetailLensMCP(FastMCP):
         try:
             if name not in TOOLS_HERE:
                 raise policy.Forbidden(f"工具 {name} 不在{DEPARTMENTS[DEPARTMENT]['label']['zh']} MCP")
-            if not SEMANTIC_LAYER and name in SEMANTIC_TOOLS:
-                raise policy.Forbidden(f"工具 {name} 在此伺服器未啟用")
             validate_args(arguments)
             policy.authorize(p, name, arguments)
             return await super().call_tool(name, arguments)

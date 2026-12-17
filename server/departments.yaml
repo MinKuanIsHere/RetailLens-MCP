@@ -18,7 +18,6 @@ sales:
     get_sales_statistics: [transactions]
     get_top_items: [transaction_lines, transactions, items]
     list_recent_transactions: [transactions, members]
-    get_business_metric: [transactions]   # temporary; removed with the tool in Task 2
 
 fin:
   label: {en: Finance, zh: 財務部}

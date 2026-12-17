@@ -33,7 +33,7 @@ sales:
     store_id:   {desc: 門市代碼, desc_en: Store code, level: 營業資料, exposed: [[get_daily_sales_total, "meta.scope", raw]]}
     ts:         {desc: 交易時間（UTC 儲存，以台北時間切日）, desc_en: Transaction time (stored in UTC; days cut in Taipei time), level: 營業資料, exposed: [[list_recent_transactions, time, raw]]}
     member_id:  {desc: 會員編號（假名化代碼）, desc_en: Member id (pseudonymous code), level: 營業資料, exposed: [[list_recent_transactions, member_id, raw]]}
-    total:      {desc: 交易金額（元）, desc_en: Transaction amount (TWD), level: 營業資料, exposed: [[list_recent_transactions, total, raw], [get_daily_sales_total, total_sales, aggregate], [get_business_metric, value, aggregate]]}
+    total:      {desc: 交易金額（元）, desc_en: Transaction amount (TWD), level: 營業資料, exposed: [[list_recent_transactions, total, raw], [get_daily_sales_total, total_sales, aggregate]]}
   transaction_lines:
     txn_id:     {desc: 交易編號, desc_en: Transaction id, level: 營業資料, exposed: []}
     item_id:    {desc: 品項代碼, desc_en: Item code, level: 營業資料, exposed: [[get_top_items, item_id, raw]]}

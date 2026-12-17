@@ -13,7 +13,6 @@ roles:
     - get_top_items
     - list_recent_transactions
     - get_inventory_turnover
-    - get_business_metric
   regional_manager:
     - get_stock_level
     - list_low_stock
@@ -23,7 +22,6 @@ roles:
     - list_recent_transactions
     - get_inventory_turnover
     - get_gross_margin
-    - get_business_metric
   accountant:
     - get_stock_level
     - list_low_stock
@@ -35,7 +33,6 @@ roles:
     - get_gross_margin
     - get_item_profitability
     - get_store_opex
-    - get_business_metric
 
 all_tools:
   - get_stock_level
@@ -48,7 +45,6 @@ all_tools:
   - get_inventory_turnover
   - get_gross_margin
   - get_item_profitability
-  - get_business_metric
 
 accounts:
   emp_n1: employee
@@ -62,8 +58,7 @@ departments:
   ops:
     tools: [get_stock_level, list_low_stock, get_inventory_turnover]
   sales:
-    # get_business_metric 暫列於此，Task 2 移除
-    tools: [get_daily_sales_total, get_sales_statistics, get_top_items, list_recent_transactions, get_business_metric]
+    tools: [get_daily_sales_total, get_sales_statistics, get_top_items, list_recent_transactions]
   fin:
     tools: [get_gross_margin, get_item_profitability, get_store_opex]
 

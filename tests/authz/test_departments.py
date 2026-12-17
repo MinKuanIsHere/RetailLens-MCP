@@ -31,7 +31,7 @@ async def test_baseline_servers_are_split_the_same_way():
     for dept in DEPTS:
         c = MCPClient(issue_token("acct_hq"), url=config.MCP_URLS["baseline"][dept])
         names = {t["name"] for t in await c.list_tools()}
-        assert names == set(MATRIX["roles"]["accountant"]) & set(DEPTS[dept]["tools"]) - {"get_business_metric"}
+        assert names == set(MATRIX["roles"]["accountant"]) & set(DEPTS[dept]["tools"])
 
 
 @pytest.mark.parametrize("account,db", [

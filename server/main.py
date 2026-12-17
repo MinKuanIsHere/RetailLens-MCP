@@ -4,7 +4,7 @@ import json
 from server import auth
 from server.context import client_request_id, current_principal
 from server.mcp_app import mcp
-from server.tools import business, composite, cost, inventory, sales  # noqa: F401  (registers tools)
+from server.tools import composite, cost, inventory, sales  # noqa: F401  (registers tools)
 
 
 async def _send_json(send, status: int, body: dict) -> None:
