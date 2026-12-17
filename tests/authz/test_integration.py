@@ -27,6 +27,7 @@ ARGS = {
     "get_inventory_turnover": {"store_id": "N1", "start_date": D(30), "end_date": D(1)},
     "get_gross_margin": {"store_id": "N1", "start_date": D(7), "end_date": D(1)},
     "get_item_profitability": {"start_date": D(7), "end_date": D(1)},
+    "get_business_metric": {"term": "業績", "store_id": "N1"},
 }
 
 

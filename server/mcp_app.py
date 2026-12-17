@@ -13,8 +13,12 @@ from server.common import ToolFail, validate_args
 from server.context import client_request_id, current_principal, current_request_id, rows_returned
 
 
-def _error(code: str, message: str) -> ToolError:
-    return ToolError(json.dumps({"error": {"code": code, "message": message}}, ensure_ascii=False))
+def _error(code: str, message: str, details: dict | None = None) -> ToolError:
+    return ToolError(json.dumps({"error": {"code": code, "message": message, **(details or {})}}, ensure_ascii=False))
+
+
+def _outcome(code: str) -> str:
+    return "clarify" if code == "NEEDS_CLARIFICATION" else "error"
 
 
 class RetailLensMCP(FastMCP):
@@ -34,16 +38,16 @@ class RetailLensMCP(FastMCP):
             policy.authorize(p, name, arguments)
             return await super().call_tool(name, arguments)
         except ToolFail as e:
-            outcome, code = "error", e.code
-            raise _error(e.code, e.message)
+            outcome, code = _outcome(e.code), e.code
+            raise _error(e.code, e.message, e.details)
         except policy.Forbidden as e:
             outcome, code = "denied", "FORBIDDEN"
             raise _error("FORBIDDEN", str(e))
         except ToolError as e:
             cause = e.__cause__
             if isinstance(cause, ToolFail):
-                outcome, code = "error", cause.code
-                raise _error(cause.code, cause.message)
+                outcome, code = _outcome(cause.code), cause.code
+                raise _error(cause.code, cause.message, cause.details)
             outcome, code = "error", "INVALID_ARG" if isinstance(cause, ValidationError) else "INTERNAL"
             raise _error(code, str(cause or e)[:300])
         finally:

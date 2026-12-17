@@ -21,6 +21,7 @@ tools:
   get_inventory_turnover:   [inventory, sales]
   get_gross_margin:         [sales, cost_aggregate]
   get_item_profitability:   [sales, cost_detail]
+  get_business_metric:      [sales]
 
 # Extra sources needed for specific argument values (rule 3).
 arg_requirements:

@@ -26,6 +26,8 @@ _FORMATS = {
     "end_date": lambda v: _is_date(v),
     "month": lambda v: re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", v) is not None,
     "level": lambda v: v in ("store", "region", "item"),
+    # Free text that never reaches SQL, but still whitelisted: words, spaces, CJK and ending punctuation only.
+    "term": lambda v: re.fullmatch(r"[\w\s一-鿿？?。!！]{1,40}", v) is not None,
 }
 
 
