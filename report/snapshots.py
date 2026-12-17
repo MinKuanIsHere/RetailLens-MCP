@@ -19,6 +19,7 @@ TARGETS = [(ROOT / "report" / "report.html", ROOT / "docs" / "images"),
 # (file name, CSS selector, index among matches)
 SHOTS = [
     ("motivation.png", "#intro figure", 0),
+    ("method.png", "#intro figure", 1),
     ("architecture.png", "#methods figure", 0),
     ("before-after.png", "#results figure", 0),
     ("results-summary.png", "#results table.hyp", 0),

@@ -1,5 +1,6 @@
 """Report pieces for the metric-semantics experiment: summary, H9/H10 status, before/after figure."""
-from report.render import before_after_svg, semantic_hypotheses, semantic_summary
+from report.render import before_after_svg, build_html, method_svg, semantic_hypotheses, semantic_summary
+from tests.unit.report_fixture import make_d
 
 SEM = {"summary": {
     "baseline": {"annotation": [21, 45], "consistency": [6, 9], "conformance": [15, 60]},
@@ -37,6 +38,21 @@ def test_before_after_figure_labels_every_bar():
     for label in ("21/45", "45/45", "6/9", "9/9", "15/60", "60/60"):
         assert label in svg
     assert "Before" in svg and "After" in svg
+
+
+def test_method_figure_answers_each_motivation_gap():
+    en, zh = method_svg("en"), method_svg("zh-TW")
+    for n in ("①", "②", "③"):
+        assert n in en and n in zh
+    assert "get_business_metric" in en and "NEEDS_CLARIFICATION" in en and "meta.definition" in en
+    assert en.count("Regional manager") >= 2 and zh.count("區域經理") >= 2
+
+
+def test_figures_are_numbered_in_reading_order():
+    html = build_html(make_d(), "en")
+    order = [html.find(f"Figure {n}.") for n in (1, 2, 3, 4)]
+    assert -1 not in order and order == sorted(order)
+    assert "Figure 2. Method" in html and "Figure 3. Architecture" in html and "Figure 4. Before and after" in html
 
 
 def test_before_after_figure_in_chinese():

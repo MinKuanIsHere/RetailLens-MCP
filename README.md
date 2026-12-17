@@ -32,7 +32,7 @@ layer, which attaches a definition to every sales number and resolves vague busi
 reported with Wilson 95% confidence intervals.
 
 **Results.**
-- Automated tests: 244/244 passed [95% CI 0.984–1.000].
+- Automated tests: 247/247 passed [95% CI 0.985–1.000].
 - Out-of-scope or malicious requests: 13/13 blocked [0.772–1.000].
 - Legitimate requests: 6/6 allowed [0.610–1.000].
 - Role × API × column checks: 136/136 matched the specification [0.973–1.000].
@@ -75,6 +75,13 @@ Three gaps explain it: the question is ambiguous; the agent cannot tell what the
 its own; and the MCP returns only the number, without its statistic, period or formula. This project therefore tests
 two things: that the server, not the model, decides **who may see what** (RBAC), and **what a number means** (the
 metric semantics layer).
+
+The method answers each gap in the same place. The same two staff, both regional managers, ask the same question.
+The agent always calls `get_business_metric`. The server resolves “sales” from the role in the signed token (①), the
+agent no longer chooses a tool and asks back when the server cannot decide (②), and the number comes with its
+definition (③). Both get the same, explained number:
+
+![Method: the counterpart of the motivation figure; each gap is answered in the same place and both staff get the same number with its definition](docs/images/method.png)
 
 ## 1. Architecture
 

@@ -135,7 +135,7 @@ def semantic_hypotheses(summary: dict | None) -> list[dict]:
 
 
 def before_after_svg(summary: dict, lang: str) -> str:
-    """Figure 3: grouped horizontal bars, before vs after, with Wilson 95% CI whiskers and direct k/n labels.
+    """Figure 4: grouped horizontal bars, before vs after, with Wilson 95% CI whiskers and direct k/n labels.
     Colours are categorical slots 1 and 2 of the dataviz reference palette (validated); orange is under 3:1
     on white, so every bar carries a text label and Table 6 repeats the numbers."""
     from report.stats import wilson
@@ -368,6 +368,14 @@ def build_html(d: dict, lang: str) -> str:
         "to clarify. A before/after experiment tests whether this removes the problem (RQ5).",
         "因此本研究也在伺服器加入「指標語意層」：每個銷售數字都附上定義，籠統的業務用語由伺服器依提問者角色解析成預設定義，"
         "或回傳需要澄清。以改善前後的對照實驗檢驗它是否解決了上述問題（RQ5）。")}</p>
+<figure>{method_svg(lang)}<figcaption>{t(
+        "Figure 2. Method, drawn as the counterpart of Figure 1. The same two staff, now both regional managers, ask the "
+        "same question. The agent always calls get_business_metric; the server resolves “sales” from the role in the "
+        "signed token (①), the agent no longer chooses a tool and asks back when the server cannot decide (②), and the "
+        "number comes with its definition (③). Both receive the same, explained number.",
+        "圖 2. 方法，與圖 1 對照繪製。同樣兩位同仁（此處皆為區域經理）問同一個問題。agent 一律呼叫 get_business_metric；"
+        "伺服器依已簽章 token 中的角色解析「業績」（①）；agent 不再自行挑工具，伺服器無法決定時改為反問（②）；"
+        "數字附上定義（③）。兩人得到同一個附說明的數字。")}</figcaption></figure>
 <p class="cap">{t("Table 0. Research questions and hypotheses", "表 0. 研究問題與假設")}</p>
 <table class="cases"><tr><th>{t("Research question", "研究問題")}</th><th>{t("Hypotheses", "假設")}</th></tr>
 <tr><td>{t("RQ1. Does server-side enforcement restrict each role to its authorized identity, APIs, rows and columns?",
@@ -452,9 +460,9 @@ def build_html(d: dict, lang: str) -> str:
     h.append(f"""<section id="methods"><h2>{t("2. Methods", "2. 方法")}</h2>
 <h3>{t("2.1 System", "2.1 系統")}</h3>
 <figure>{arch_svg(lang)}<figcaption>{t(
-        "Figure 2. Architecture. Every request passes the checks in the MCP server before reaching three read-only "
+        "Figure 3. Architecture. Every request passes the checks in the MCP server before reaching three read-only "
         "databases. Blue boxes are RBAC enforcement points; the orange box is the metric semantics layer (Section 2.8).",
-        "圖 2. 系統架構。每個請求在到達三個唯讀資料庫之前，都要通過 MCP 伺服器內的各道檢查。藍框為 RBAC 執行點，"
+        "圖 3. 系統架構。每個請求在到達三個唯讀資料庫之前，都要通過 MCP 伺服器內的各道檢查。藍框為 RBAC 執行點，"
         "橘框為指標語意層（第 2.8 節）。")}</figcaption></figure>
 <p>{t(
         "All data access goes through the MCP server; the AI assistant, the demo page and the evaluator are ordinary "
@@ -619,7 +627,7 @@ def build_html(d: dict, lang: str) -> str:
         sem_block = (
             f'<p>{repro} {t(f"In the baseline the agent used more than one tool combination in {mixed}/{len(tool_sets)} groups.",f"改善前的條件中，有 {mixed}/{len(tool_sets)} 組 agent 使用了不只一種工具組合。")} '
             f'{t("Conformance takes the number in the answer closest to the expected value, which credits baseline answers that list several periods; the baseline figure is therefore an upper bound and the gap is, if anything, understated.", "符合度取回答中最接近預期值的數字，會讓列出多個期間的改善前回答也算符合；因此改善前的符合度是上限，改善前後的差距只可能被低估。")}</p>'
-            f'<figure>{before_after_svg(sem_sum, lang)}<figcaption>{t("Figure 3. Before and after the metric semantics layer (passed/total, bars with Wilson 95% CI). Annotation and conformance count answers; consistency counts persona × phrasing groups; the clarification persona is excluded from annotation and consistency.", "圖 3. 指標語意層改善前後比較（通過/總數，橫條附 Wilson 95% 信賴區間）。標註與符合度以回答計；一致性以「角色 × 問法」組計；需要反問的角色不計入標註與一致性。")}</figcaption></figure>'
+            f'<figure>{before_after_svg(sem_sum, lang)}<figcaption>{t("Figure 4. Before and after the metric semantics layer (passed/total, bars with Wilson 95% CI). Annotation and conformance count answers; consistency counts persona × phrasing groups; the clarification persona is excluded from annotation and consistency.", "圖 4. 指標語意層改善前後比較（通過/總數，橫條附 Wilson 95% 信賴區間）。標註與符合度以回答計；一致性以「角色 × 問法」組計；需要反問的角色不計入標註與一致性。")}</figcaption></figure>'
             f'<p class="cap">{t("Table 6. Before/after measures", "表 6. 改善前後各項指標")}</p>'
             f'<table class="cases"><tr><th>{t("Measure", "指標")}</th><th>{t("Before (baseline)", "改善前")}</th><th>{t("After (semantic layer)", "改善後")}</th></tr>{ba_rows}</table>'
             f'<p>{t("Every answer is listed in Appendix G.", "每一則回答列於附錄 G。")}</p>')
@@ -1161,6 +1169,107 @@ def motivation_svg(lang: str) -> str:
 </svg>"""
 
 
+def method_svg(lang: str) -> str:
+    """Figure 2: the method, drawn as the mirror of Figure 1 so each gap ①②③ is answered in the same place."""
+    t = tr(lang)
+
+    def person(cx, cy, cls):
+        return (f'<circle cx="{cx}" cy="{cy - 12}" r="11" class="p {cls}"/>'
+                f'<path d="M{cx - 17},{cy + 20} Q{cx - 17},{cy + 2} {cx},{cy + 2} Q{cx + 17},{cy + 2} {cx + 17},{cy + 20} Z" class="p {cls}"/>')
+
+    def mark(x, y, n):
+        return f'<g class="mk ok"><circle cx="{x}" cy="{y}" r="12"/><text x="{x}" y="{y + 5}">{n}</text></g>'
+
+    def card(x, n, title, line1, line2):
+        return (f'<g class="gap ok"><rect x="{x}" y="478" width="350" height="86" rx="8"/>'
+                f'<text x="{x + 16}" y="505" class="l gt">{n} ✓ {title}</text>'
+                f'<text x="{x + 16}" y="529" class="l s">{line1}</text><text x="{x + 16}" y="549" class="l s">{line2}</text></g>')
+
+    q = t("“How are sales doing?”", "「業績如何？」")
+    role = t("Regional manager · north", "區域經理 · 北區")
+    ans1 = t("“Median daily: 206,215”", "「日營收中位數 206,215 元」")
+    ans2 = t("north · last 7 full days · TWD", "北區 · 最近 7 個完整日")
+    return f"""<svg viewBox="0 0 1120 600" class="mot" role="img" aria-label="{t(
+        "Method: the same two staff get the same number with its definition, because the server resolves the term",
+        "方法：同樣兩位同仁得到同一個附定義的數字，因為用語由伺服器解析")}">
+ <defs>
+  <marker id="nA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2453d4"/></marker>
+  <marker id="nB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+ </defs>
+ <text x="20" y="28" class="l ctx">{t(
+        "Same question, same role: the server decides what “sales” means and explains every number it returns.",
+        "同一個問題、同一個角色：由伺服器決定「業績」的意思，並說明回傳的每個數字怎麼算。")}</text>
+
+ <!-- askers: both regional managers -->
+ {person(48, 96, "a")}<text x="78" y="92" class="l who">{t("Staff A", "同仁 A")}</text><text x="78" y="110" class="l s">{role}</text>
+ <rect x="20" y="124" width="200" height="40" rx="18" class="bub a"/><text x="120" y="149">{q}</text>
+ {person(48, 336, "b")}<text x="78" y="332" class="l who">{t("Staff B", "同仁 B")}</text><text x="78" y="350" class="l s">{role}</text>
+ <rect x="20" y="364" width="200" height="40" rx="18" class="bub b"/><text x="120" y="389">{q}</text>
+ <text x="120" y="252" class="s">{t("same role, same question", "同角色、同一個問題")}</text>
+ <path d="M120,176 V232 M120,264 V300" class="ln dashed"/>
+
+ <!-- agent -->
+ <rect x="272" y="196" width="170" height="96" rx="10" class="agent"/>
+ <text x="357" y="226">{t("AI agent", "AI agent")}</text>
+ <text x="357" y="250" class="s">{t("always calls", "一律呼叫")}</text>
+ <text x="357" y="270" class="s">get_business_metric</text>
+ {mark(442, 196, "②")}
+ <path d="M220,144 C250,144 248,220 270,222" class="ln a" marker-end="url(#nA)"/>
+ <path d="M220,384 C250,384 248,272 270,268" class="ln b" marker-end="url(#nB)"/>
+
+ <!-- server: one tool, the role, the role default, the registry, and the fallback -->
+ <rect x="490" y="52" width="334" height="378" rx="12" class="zone"/>
+ <text x="657" y="78" class="zt">{t("Sales MCP + metric semantics layer", "銷售部門 MCP ＋ 指標語意層")}</text>
+ <rect x="510" y="94" width="294" height="44" rx="8" class="resolver"/><text x="657" y="121">get_business_metric</text>
+ <path d="M442,232 C476,232 476,112 508,112" class="ln a" marker-end="url(#nA)"/>
+ <path d="M442,258 C480,258 480,124 508,124" class="ln b" marker-end="url(#nB)"/>
+ <text x="452" y="170" class="tag a">A</text><text x="492" y="232" class="tag b">B</text>
+ <rect x="510" y="150" width="294" height="40" rx="8" class="tool n"/>
+ <text x="657" y="175" class="s">{t("role from the signed JWT: regional manager", "依已簽章 JWT 的角色：區域經理")}</text>
+ <rect x="510" y="202" width="294" height="60" rx="8" class="tool n"/>
+ <text x="657" y="226">{t("Role default for “sales”", "角色預設定義：「業績」")}</text>
+ <text x="657" y="248" class="s">{t("median of daily totals · last 7 full days · north", "日營收中位數 · 最近 7 個完整日 · 北區")}</text>
+ {mark(806, 202, "①")}
+ <rect x="510" y="274" width="294" height="60" rx="8" class="tool n"/>
+ <text x="657" y="298">{t("Metric registry → meta.definition", "指標定義表 → meta.definition")}</text>
+ <text x="657" y="320" class="s">{t("statistic · period · formula", "統計量 · 期間 · 計算公式")}</text>
+ {mark(806, 274, "③")}
+ <rect x="510" y="346" width="294" height="70" rx="8" class="fallback"/>
+ <text x="657" y="368" class="s">{t("Can't decide (e.g. a 2-store manager)", "伺服器無法決定時（例如兼任 2 家門市）")}</text>
+ <text x="657" y="390" class="s">{t("→ NEEDS_CLARIFICATION with the options;", "→ 回傳 NEEDS_CLARIFICATION 與選項，")}</text>
+ <text x="657" y="408" class="s">{t("the agent asks back instead of guessing", "agent 改為反問，不再猜測")}</text>
+ <rect x="597" y="440" width="120" height="30" rx="8" class="db"/><text x="657" y="460" class="s">{t("Sales DB", "銷售 DB")}</text>
+ <path d="M657,430 V438" class="ln"/>
+
+ <!-- the same answer for both, with its definition -->
+ <path d="M804,116 C830,116 830,200 854,200" class="ln a" marker-end="url(#nA)"/>
+ <path d="M804,116 C838,116 838,312 854,312" class="ln b" marker-end="url(#nB)"/>
+ <text x="985" y="160" class="s">{t("answer to A", "回覆同仁 A")}</text>
+ <rect x="856" y="168" width="258" height="64" rx="18" class="bub a"/>
+ <text x="985" y="196" class="ans">{ans1}</text><text x="985" y="218" class="s">{ans2}</text>
+ <text x="985" y="272" class="s">{t("answer to B", "回覆同仁 B")}</text>
+ <rect x="856" y="280" width="258" height="64" rx="18" class="bub b"/>
+ <text x="985" y="308" class="ans">{ans1}</text><text x="985" y="330" class="s">{ans2}</text>
+ <rect x="856" y="360" width="258" height="96" rx="8" class="okbox"/>
+ <text x="872" y="386" class="l okt">{t("Same role, same question:", "同角色、同問題：")}</text>
+ <text x="872" y="409" class="l s">{t("the same number, and it says", "得到同一個數字，")}</text>
+ <text x="872" y="429" class="l s">{t("how it was computed.", "而且說明了它怎麼算。")}</text>
+ <text x="872" y="447" class="l s">{t("Tested by H9 and H10 (Section 3).", "由 H9、H10 驗證（第 3 節）。")}</text>
+
+ <!-- each gap of Figure 1, answered -->
+ {card(20, "①", t("Ambiguous term → role default", "模糊用語 → 角色預設定義"),
+            t("“Sales” is resolved per role on the server", "「業績」由伺服器依角色解析"),
+            t("(server/metric_profiles.yaml)", "（server/metric_profiles.yaml）"))}
+ {card(385, "②", t("The agent no longer picks a tool", "Agent 不再自行挑工具"),
+            t("It always calls get_business_metric;", "一律呼叫 get_business_metric；"),
+            t("when the server cannot decide, it asks back.", "伺服器無法決定時改為反問。"))}
+ {card(750, "③", t("Every number carries its definition", "每個數字都附上定義"),
+            t("meta.definition: statistic, period, formula", "meta.definition：統計量、期間、公式"),
+            t("(server/metrics.yaml)", "（server/metrics.yaml）"))}
+ <text x="1100" y="590" class="s" style="text-anchor:end">{t("Example values from the 2026-12-17 experiment run.", "範例數值取自 2026-12-17 的實驗。")}</text>
+</svg>"""
+
+
 PAGE = """<!doctype html><html lang="{{LANG}}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{{TITLE}}</title>
 <style>
@@ -1214,6 +1323,10 @@ details summary{cursor:pointer;color:var(--accent);font-size:12.5px}.scroll{over
 .mot text.tag{font-size:13px}.mot text.tag.a{fill:#2453d4}.mot text.tag.b{fill:#c2410c}
 .mot .warnbox{fill:#fff5f5;stroke:#dc3c3d;stroke-width:1.5}.mot .gap rect{fill:#fff;stroke:#e1a3a3;stroke-width:1.5}
 .mot .mk circle{fill:#fff;stroke:#dc3c3d;stroke-width:2}.mot .mk text{fill:#a61b1b;font-size:13px}
+.mot .mk.ok circle{stroke:#0aac23}.mot .mk.ok text{fill:#006c10}.mot .gap.ok rect{stroke:#7cc48a}
+.mot .resolver{fill:#fff7f2;stroke:#f47230;stroke-width:2}.mot .tool.n{stroke:#c9cfda;stroke-width:1.5}
+.mot .fallback{fill:#fff;stroke:#c9cfda;stroke-width:1.5;stroke-dasharray:5 4}
+.mot .okbox{fill:#f2faf3;stroke:#7cc48a;stroke-width:1.5}.mot text.okt{fill:#006c10}
 .ex{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:12px 0}.ex2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .exl{font-size:12px;font-weight:600;color:var(--mute)}
 .scn{display:grid;grid-template-columns:1fr 1.2fr;gap:18px;border:1px solid var(--line);border-radius:8px;padding:14px;margin:14px 0;background:#fff}
