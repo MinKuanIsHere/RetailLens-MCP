@@ -1,3 +1,4 @@
+import statistics
 from datetime import date as Date
 from datetime import timedelta
 
@@ -6,6 +7,7 @@ from server.common import day_bounds_utc, date_range, envelope, jitter, num, res
 from server.context import current_principal
 from server.db import fetch
 from server.mcp_app import mcp
+from server.metrics import definitions
 from server.reference import TZ
 
 PII_FIELDS = ["member_name", "member_phone"]
@@ -33,21 +35,24 @@ async def get_daily_sales_total(date: str, store_id: str | None = None, region: 
     用途：「某天賣了多少」「今天營業額」。不適用：平均、最高/最低日（用 get_sales_statistics）、品項排行。
     參數：date 營業日 YYYY-MM-DD（台北時間切日）；store_id 或 region（north/south）擇一。
     回傳：total_sales 銷售總額（新台幣元，含稅）、txn_count 交易筆數。
-    meta.is_partial_day=true 表示當天尚未結束，數字只算到 meta.as_of。"""
+    meta.is_partial_day=true 表示當天尚未結束，數字只算到 meta.as_of。
+    meta.definitions 說明每個數字的統計方式與計算公式。"""
     await jitter()
     store_ids, scope = resolve_scope(store_id, region)
     d = Date.fromisoformat(date)
-    totals =(await daily_totals(store_ids, d, d))[d]
-    return envelope(totals, "daily_sales_total", scope, 1, date=date, is_partial_day=d >= today())
+    totals = (await daily_totals(store_ids, d, d))[d]
+    return envelope(totals, "daily_sales_total", scope, 1, date=date, is_partial_day=d >= today(),
+                    definitions=definitions({"total_sales": "sales_total", "txn_count": "txn_count"}))
 
 
 @mcp.tool()
 async def get_sales_statistics(start_date: str, end_date: str, store_id: str | None = None,
                                region: str | None = None) -> dict:
-    """回傳期間內的每日銷售統計：平均日銷售、最高日、最低日、期間總額。
+    """回傳期間內的每日銷售統計：平均日銷售、日銷售中位數、最高日、最低日、期間總額。
     用途：「上週平均每天賣多少」「哪天最好」。不適用：只問單日總額（用 get_daily_sales_total）。
     參數：start_date、end_date 含頭含尾（YYYY-MM-DD，台北時間）；store_id 或 region 擇一。
-    回傳金額單位：新台幣元。沒有交易的日子以 0 計入平均。"""
+    回傳金額單位：新台幣元。沒有交易的日子以 0 計入平均與中位數。
+    meta.definitions 說明每個數字的統計方式與計算公式。"""
     await jitter()
     store_ids, scope = resolve_scope(store_id, region)
     s, e = date_range(start_date, end_date)
@@ -56,10 +61,14 @@ async def get_sales_statistics(start_date: str, end_date: str, store_id: str | N
     worst = min(days, key=lambda d: days[d]["total_sales"])
     total = sum(v["total_sales"] for v in days.values())
     data = {"days": len(days), "period_total": total, "avg_daily_sales": round(total / len(days), 2),
+            "median_daily_sales": num(round(statistics.median(v["total_sales"] for v in days.values()), 2)),
             "max_day": {"date": str(best), "total_sales": days[best]["total_sales"]},
             "min_day": {"date": str(worst), "total_sales": days[worst]["total_sales"]}}
     return envelope(data, "sales_statistics", scope, len(days), start_date=start_date, end_date=end_date,
-                    is_partial_day=e >= today())
+                    is_partial_day=e >= today(),
+                    definitions=definitions({"period_total": "sales_total", "avg_daily_sales": "avg_daily_sales",
+                                             "median_daily_sales": "median_daily_sales",
+                                             "max_day": "max_daily_sales", "min_day": "min_daily_sales"}))
 
 
 @mcp.tool()

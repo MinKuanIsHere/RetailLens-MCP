@@ -1,0 +1,39 @@
+# Metric registry: how every sales-performance number is computed.
+# Tools attach the matching entries as meta.definitions so the agent can say what a number means.
+# Daily figures use Asia/Taipei business days; days without sales count as 0.
+
+sales_total:
+  statistic: sum
+  unit: TWD
+  label: {en: total sales, zh: 營收總額}
+  formula: {en: sum of transaction totals in the period, zh: 期間內所有交易金額加總}
+
+txn_count:
+  statistic: count
+  unit: count
+  label: {en: number of transactions, zh: 交易筆數}
+  formula: {en: number of transactions in the period, zh: 期間內的交易筆數}
+
+avg_daily_sales:
+  statistic: mean
+  unit: TWD
+  label: {en: average daily sales, zh: 平均日營收}
+  formula: {en: "period total ÷ number of days; days without sales count as 0", zh: 期間總額 ÷ 天數；無銷售的日子以 0 計入}
+
+median_daily_sales:
+  statistic: median
+  unit: TWD
+  label: {en: median daily sales, zh: 日營收中位數}
+  formula: {en: "median of the daily totals; days without sales count as 0", zh: 每日營收的中位數；無銷售的日子以 0 計入}
+
+max_daily_sales:
+  statistic: max
+  unit: TWD
+  label: {en: highest daily sales, zh: 最高日營收}
+  formula: {en: highest daily total in the period, zh: 期間內單日營收最高值}
+
+min_daily_sales:
+  statistic: min
+  unit: TWD
+  label: {en: lowest daily sales, zh: 最低日營收}
+  formula: {en: lowest daily total in the period, zh: 期間內單日營收最低值}
