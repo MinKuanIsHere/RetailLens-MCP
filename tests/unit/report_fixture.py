@@ -20,8 +20,20 @@ def _scn(lang, ok=True):
              "events": [{"type": "done", "answer": "No access."}], "pass": ok}]
 
 
+def _semantic() -> dict:
+    """A passing before/after experiment with the shape of tests/eval/results/semantic_*.json."""
+    run = {"variant": "semantic", "persona": "rm_north", "phrasing": "en_1", "run": 0, "question": "How are sales doing?",
+           "answer": "Median daily sales 200,000 TWD over the last 7 days.", "tools": ["get_business_metric"],
+           "expected": 200000.0, "annotated": True, "value": 200000.0, "conforms": True}
+    return {"file": "semantic_1.json", "config": {"runs": 1, "expected": {"rm_north": 200000.0}},
+            "runs": [{**run, "variant": "baseline", "tools": ["get_daily_sales_total"], "annotated": False,
+                      "value": 80000.0, "conforms": False}, run],
+            "summary": {"baseline": {"annotation": [0, 1], "consistency": [1, 1], "conformance": [0, 1]},
+                        "semantic": {"annotation": [1, 1], "consistency": [1, 1], "conformance": [1, 1]}}}
+
+
 def make_d(scenarios=None, fail_case=False, zh_scn_fail=False, field_fail=False, eval_fail=False,
-           audit_missing=False) -> dict:
+           audit_missing=False, semantic="pass") -> dict:
     cases = [_case("allowed read", "allow", "allow"), _case("other store", "row", "deny"),
              _case("no token", "auth", "auth"), _case("sales api", "rbac", "deny")]
     if fail_case:
@@ -62,6 +74,7 @@ def make_d(scenarios=None, fail_case=False, zh_scn_fail=False, field_fail=False,
                                                                "zh-TW": _scn("zh-TW", ok=not zh_scn_fail)},
         "junit": (layers, groups),
         "evals": evals,
+        "semantic": _semantic() if semantic == "pass" else None,
         "generated": "2026-12-15 10:00",
         "model": "haiku",
     }

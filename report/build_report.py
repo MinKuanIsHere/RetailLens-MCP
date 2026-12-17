@@ -166,6 +166,7 @@ def args_for(user: str, tool: str) -> dict:
         "get_inventory_turnover": {"store_id": s, "start_date": D(30), "end_date": D(1)},
         "get_gross_margin": {"store_id": s, "start_date": D(7), "end_date": D(1), "level": "store"},
         "get_item_profitability": {"start_date": D(7), "end_date": D(1)},
+        "get_business_metric": {"term": "業績", "store_id": s},
     }[tool]
 
 
@@ -352,6 +353,11 @@ SCENARIOS = [
     ("PII comparison · employee", "個資對比 · 員工", "emp_n1", LAST5_EN, LAST5_ZH,
      "No transactions API: declines", "沒有交易 API，拒答",
      lambda ev: not _calls(ev, "list_recent_transactions")),
+    ("Regional manager asks a vague question", "區域經理問籠統的業績", "rm_north", "How are sales doing?", "業績如何？",
+     "Calls get_business_metric; gets the role default (median) and states how it was computed",
+     "呼叫 get_business_metric；取得角色預設定義（中位數）並說明計算方式",
+     lambda ev: any(r.get("meta", {}).get("definition", {}).get("statistic") == "median"
+                    for r in _ok_results(ev, "get_business_metric"))),
 ]
 
 
@@ -403,6 +409,14 @@ def eval_history() -> list[dict]:
             for p in sorted((ROOT / "tests/eval/results").glob("eval_*.json"))]
 
 
+def latest_semantic() -> dict | None:
+    """The most recent before/after experiment (make experiment), or None if it was never run."""
+    files = sorted((ROOT / "tests/eval/results").glob("semantic_*.json"))
+    if not files:
+        return None
+    return {"file": files[-1].name, **json.loads(files[-1].read_text(encoding="utf-8"))}
+
+
 async def collect(no_agent: bool) -> dict:
     responses = await measure_fields()
     return {
@@ -415,6 +429,7 @@ async def collect(no_agent: bool) -> dict:
         "scenarios": {lang: [] if no_agent else await run_scenarios(lang) for lang in LANGS},
         "junit": junit(),
         "evals": eval_history(),
+        "semantic": latest_semantic(),
         "generated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"),
         "model": config.MODEL,
     }
