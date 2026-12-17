@@ -32,6 +32,30 @@ max_daily_sales:
   label: {en: highest daily sales, zh: 最高日營收}
   formula: {en: highest daily total in the period, zh: 期間內單日營收最高值}
 
+revenue:
+  statistic: sum
+  unit: TWD
+  label: {en: revenue, zh: 營收}
+  formula: {en: sum of line revenue (units × price) in the period, zh: 期間內各品項銷售額加總（件數 × 售價）}
+
+cogs:
+  statistic: sum
+  unit: TWD
+  label: {en: cost of goods sold, zh: 銷貨成本}
+  formula: {en: "Σ units sold × unit purchase cost", zh: Σ 銷售件數 × 單位進貨成本}
+
+gross_margin:
+  statistic: sum
+  unit: TWD
+  label: {en: gross margin, zh: 毛利}
+  formula: {en: revenue − cost of goods sold, zh: 營收 − 銷貨成本}
+
+gross_margin_rate:
+  statistic: ratio
+  unit: fraction
+  label: {en: gross margin rate, zh: 毛利率}
+  formula: {en: "gross margin ÷ revenue, a 0–1 fraction", zh: 毛利 ÷ 營收，0–1 的小數}
+
 min_daily_sales:
   statistic: min
   unit: TWD

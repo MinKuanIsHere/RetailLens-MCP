@@ -3,6 +3,7 @@ from server.common import ToolFail, date_range, day_bounds_utc, envelope, jitter
 from server.context import current_principal
 from server.db import fetch
 from server.mcp_app import mcp
+from server.metrics import definitions
 from server.reference import STORES
 from server.tools.sales import item_names
 
@@ -83,7 +84,8 @@ async def get_gross_margin(start_date: str, end_date: str, store_id: str | None 
         names = await item_names(r["item"] for r in out)
         out = [{**r, "name": names.get(r["item"])} for r in out[:50]]
     return envelope(out, "gross_margin", scope, len(out), level=level, start_date=start_date, end_date=end_date,
-                    is_partial_day=e >= today())
+                    is_partial_day=e >= today(),
+                    definitions=definitions({f: f for f in ("revenue", "cogs", "gross_margin", "gross_margin_rate")}))
 
 
 @mcp.tool()

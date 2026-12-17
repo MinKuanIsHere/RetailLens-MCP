@@ -80,17 +80,17 @@ services:
   # Baseline servers: the "before" condition of the experiment (same tools, no guidance layer).
   mcp_ops_base:
     <<: *mcp
-    environment: { <<: *ops-env, SEMANTIC_LAYER: "off", GUIDANCE: "off", AUDIT_LOG: /app/logs/audit-ops-base.jsonl }
+    environment: { <<: *ops-env, GUIDANCE: "off", AUDIT_LOG: /app/logs/audit-ops-base.jsonl }
     ports: ["8781:8765"]
 
   mcp_sales_base:
     <<: *mcp
-    environment: { <<: *sales-env, SEMANTIC_LAYER: "off", GUIDANCE: "off", AUDIT_LOG: /app/logs/audit-sales-base.jsonl }
+    environment: { <<: *sales-env, GUIDANCE: "off", AUDIT_LOG: /app/logs/audit-sales-base.jsonl }
     ports: ["8782:8765"]
 
   mcp_fin_base:
     <<: *mcp
-    environment: { <<: *fin-env, SEMANTIC_LAYER: "off", GUIDANCE: "off", AUDIT_LOG: /app/logs/audit-fin-base.jsonl }
+    environment: { <<: *fin-env, GUIDANCE: "off", AUDIT_LOG: /app/logs/audit-fin-base.jsonl }
     ports: ["8783:8765"]
 
   live_writer:

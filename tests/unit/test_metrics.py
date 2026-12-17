@@ -7,7 +7,7 @@ from server.metrics import REGISTRY, definitions
 def test_every_metric_has_bilingual_label_and_formula():
     assert REGISTRY
     for mid, m in REGISTRY.items():
-        assert m["statistic"] in {"sum", "mean", "median", "count", "max", "min"}, mid
+        assert m["statistic"] in {"sum", "mean", "median", "count", "max", "min", "ratio"}, mid
         assert m["label"]["en"] and m["label"]["zh"] and m["formula"]["en"] and m["formula"]["zh"], mid
 
 

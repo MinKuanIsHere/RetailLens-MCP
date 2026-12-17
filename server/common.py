@@ -5,14 +5,12 @@ import random
 import re
 from datetime import date, datetime, time, timedelta, timezone
 
-from server.context import current_request_id, rows_returned
+from server.context import current_request_id, current_tool, rows_returned
+from server.departments import source_for
+from server.guidance import GUIDANCE
 from server.reference import REGIONS, STORES, TZ
 
 _JITTER_MS = float(os.environ.get("JITTER_MS", 0))
-
-# SEMANTIC_LAYER=off runs the "before" condition of the experiment: bare numbers without definitions.
-SEMANTIC_LAYER = os.environ.get("SEMANTIC_LAYER", "on").lower() != "off"
-_SEMANTIC_META = ("definitions",)
 
 
 class ToolFail(Exception):
@@ -87,8 +85,11 @@ def date_range(start_date: str, end_date: str) -> tuple[date, date]:
 
 def envelope(data, metric: str, scope: dict, rows: int, masked: list[str] | None = None, **extra) -> dict:
     rows_returned.set(rows)
-    if not SEMANTIC_LAYER:
-        extra = {k: v for k, v in extra.items() if k not in _SEMANTIC_META}
+    # GUIDANCE=off (baseline servers): bare numbers, no source and no definitions.
+    if GUIDANCE:
+        extra = {"source": source_for(current_tool.get()), **extra}
+    else:
+        extra.pop("definitions", None)
     return {
         "data": data,
         "meta": {

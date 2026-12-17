@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from server import audit, guidance, policy
 from server.departments import DEPARTMENT, DEPARTMENTS, TOOLS_HERE
 from server.common import ToolFail, validate_args
-from server.context import client_request_id, current_principal, current_request_id, rows_returned
+from server.context import client_request_id, current_principal, current_request_id, current_tool, rows_returned
 
 
 def _error(code: str, message: str, details: dict | None = None) -> ToolError:
@@ -35,6 +35,7 @@ class RetailLensMCP(FastMCP):
         rid = client_request_id.get() or f"req_{uuid.uuid4().hex[:12]}"
         current_request_id.set(rid)
         rows_returned.set(None)
+        current_tool.set(name)
         start = time.perf_counter()
         outcome, code = "ok", None
         try:
