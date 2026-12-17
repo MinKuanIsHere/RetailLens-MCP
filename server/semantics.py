@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from server.auth import Principal
-from server.common import ToolFail
+from server.common import ToolFail, date_range
 from server.metrics import REGISTRY
 from server.reference import REGIONS, STORES, TZ
 
@@ -84,9 +84,7 @@ def resolve(principal: Principal, term: str, store_id: str | None = None, region
     if bool(start_date) != bool(end_date):
         raise ToolFail("INVALID_ARG", "start_date 與 end_date 必須同時提供或同時省略")
     if start_date:
-        start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
-        if start > end:
-            raise ToolFail("INVALID_ARG", "start_date 不可晚於 end_date")
+        start, end = date_range(start_date, end_date)  # same order and 120-day limits as every other sales tool
         partial, label = end >= today, {"en": f"{start} – {end}", "zh": f"{start} 至 {end}"}
     else:
         start, end, partial = _period(default["period"], today)

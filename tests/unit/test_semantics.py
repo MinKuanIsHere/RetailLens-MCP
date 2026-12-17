@@ -65,6 +65,15 @@ def test_single_date_is_invalid():
     assert e.value.code == "INVALID_ARG"
 
 
+@pytest.mark.parametrize("start,end", [("2020-01-01", "2026-12-16"), ("0002-01-01", "9999-12-31"),
+                                       ("2026-12-10", "2026-12-01")])
+def test_explicit_range_obeys_the_same_limits_as_other_tools(start, end):
+    """Over 120 days, or reversed, is INVALID_ARG, like every other sales tool (common.date_range)."""
+    with pytest.raises(ToolFail) as e:
+        resolve(P("rm_north"), "業績", start_date=start, end_date=end, today=T)
+    assert e.value.code == "INVALID_ARG"
+
+
 def test_period_label_is_bilingual():
     r = resolve(P("rm_north"), "業績", today=T)
     assert r.period_label["en"] and r.period_label["zh"]
