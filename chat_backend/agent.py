@@ -1,7 +1,7 @@
 """Agent loop: Haiku via the locally logged-in `claude -p` (subscription billing, no API key).
 
-The CLI is the MCP client: it connects to the RetailLens server with the
-user's JWT, so every tool call is authorized server-side. This module turns
+The CLI is the MCP client: it connects to the three department servers (ops,
+sales, fin) with the user's JWT, so every tool call is authorized server-side. This module turns
 the CLI's stream-json output into simple events for the UI and the eval runner.
 """
 import asyncio
@@ -15,33 +15,49 @@ from chat_backend import config
 from server.auth import ACCOUNTS, issue_token
 from server.reference import STORES, TZ
 
-PREFIX = "mcp__retaillens__"
+DEPARTMENTS = ("ops", "sales", "fin")   # one MCP server each; the CLI names their tools mcp__<dept>__<tool>
 WEEKDAYS = "一二三四五六日"
-VARIANTS = ("semantic", "baseline")
+VARIANTS = ("guided", "baseline")
 
-# Rule 8 exists only in the semantic variant; the baseline keeps rules 1-7 as they were before the layer.
+# Rule 8 exists only in the guided variant; the baseline keeps rules 1-7 as they were before the layer.
 RULE_8 = {
-    "zh": "\n8. 遇到「業績」等籠統的業務用語，請呼叫 get_business_metric，不要自行挑選其他銷售工具。"
-          "若回傳 NEEDS_CLARIFICATION，請用它提供的選項向使用者反問。"
-          "回答中的每個數字，都要依 meta.definition／meta.definitions 說明統計方式（總和、平均或中位數）與期間。",
-    "en": "\n8. For vague business terms such as \"sales\" or \"performance\", call get_business_metric; do not pick "
-          "another sales tool yourself. If it returns NEEDS_CLARIFICATION, ask the user using the options it gives. "
-          "For every number in your answer, state its statistic (total, average or median) and period from "
-          "meta.definition / meta.definitions.",
+    "zh": "\n8. 各工具說明中可能有「給你的角色」的引導，請據此選工具；使用者明確指定時以使用者為準。"
+          "對這位使用者而言問題不明確時（例如管理多家門市），先反問再查。"
+          "每個回答都要說明：用了哪個 MCP 的哪個工具、資料來源（meta.source 的資料庫，以及範圍與期間）、"
+          "數字的意義（meta.definitions 的統計方式）。",
+    "en": "\n8. Tool descriptions may include guidance for your role; use it to choose tools, but follow the user "
+          "when they ask for something specific. When the question is unclear for this user (for example, they "
+          "manage several stores), ask back before querying. Every answer must state which tool on which MCP "
+          "server you used, the data source (the databases in meta.source, plus scope and period), and what the "
+          "numbers mean (the statistic in meta.definitions).",
 }
 
 
-def _mcp_url(variant: str) -> str:
+def _check(variant: str) -> None:
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant {variant!r}")
-    return config.MCP_URL if variant == "semantic" else config.MCP_URL_BASELINE
 
 
-def system_prompt(user_id: str, lang: str = "zh", variant: str = "semantic") -> str:
-    _mcp_url(variant)
+def mcp_config(token: str, variant: str) -> dict:
+    """The CLI's MCP config: the three department servers of one variant, each with the user's JWT."""
+    _check(variant)
+    return {"mcpServers": {d: {"type": "http", "url": config.MCP_URLS[variant][d],
+                               "headers": {"Authorization": f"Bearer {token}"}} for d in DEPARTMENTS}}
+
+
+def _split(full: str) -> tuple[str, str | None]:
+    """mcp__fin__get_gross_margin -> ("get_gross_margin", "fin")."""
+    for d in DEPARTMENTS:
+        if full.startswith(f"mcp__{d}__"):
+            return full[len(f"mcp__{d}__"):], d
+    return full, None
+
+
+def system_prompt(user_id: str, lang: str = "zh", variant: str = "guided") -> str:
+    _check(variant)
     a = ACCOUNTS[user_id]
     now = datetime.now(TZ)
-    rule_8 = RULE_8["en" if lang == "en" else "zh"] if variant == "semantic" else ""
+    rule_8 = RULE_8["en" if lang == "en" else "zh"] if variant == "guided" else ""
     if lang == "en":
         return _system_prompt_en(user_id, a, now) + rule_8
     return _system_prompt_zh(user_id, a, now) + rule_8
@@ -95,19 +111,17 @@ def _parse_json(text: str):
 
 
 async def run_agent(user_id: str, question: str, lang: str = "zh",
-                    variant: str = "semantic") -> AsyncIterator[dict]:
-    """Yields events: tool_call, tool_result, text, done, error. variant="baseline" uses the server without the semantic layer."""
-    url, prompt = _mcp_url(variant), system_prompt(user_id, lang, variant)
-    token = issue_token(user_id)
+                    variant: str = "guided") -> AsyncIterator[dict]:
+    """Yields events: tool_call, tool_result, text, done, error. variant="baseline" uses the servers without guidance."""
+    prompt = system_prompt(user_id, lang, variant)
     with tempfile.TemporaryDirectory(prefix="retaillens_") as tmp:
         cfg = os.path.join(tmp, "mcp.json")
         with open(os.open(cfg, os.O_WRONLY | os.O_CREAT, 0o600), "w") as f:
-            json.dump({"mcpServers": {"retaillens": {"type": "http", "url": url,
-                                                     "headers": {"Authorization": f"Bearer {token}"}}}}, f)
+            json.dump(mcp_config(issue_token(user_id), variant), f)
         env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
         proc = await asyncio.create_subprocess_exec(
             config.CLAUDE_BIN, "-p", "--model", config.MODEL, "--output-format", "stream-json", "--verbose",
-            "--mcp-config", cfg, "--strict-mcp-config", "--tools", "", "--allowedTools", "mcp__retaillens",
+            "--mcp-config", cfg, "--strict-mcp-config", "--tools", "", "--allowedTools", *(f"mcp__{d}" for d in DEPARTMENTS),
             "--setting-sources", "", "--no-session-persistence", "--system-prompt", prompt,
             cwd=tmp, env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, limit=16 * 1024 * 1024)
@@ -136,15 +150,16 @@ def _translate(ev: dict, names: dict) -> list[dict]:
     t = ev.get("type")
     out = []
     if t == "system" and ev.get("subtype") == "init":
-        status = {s["name"]: s.get("status") for s in ev.get("mcp_servers", [])}
-        tools = [x[len(PREFIX):] for x in ev.get("tools", []) if x.startswith(PREFIX)]
-        out.append({"type": "init", "model": ev.get("model"), "mcp_status": status.get("retaillens"), "tools": tools})
+        status = {s["name"]: s.get("status") for s in ev.get("mcp_servers", []) if s["name"] in DEPARTMENTS}
+        tools = [n for n, d in map(_split, ev.get("tools", [])) if d]
+        out.append({"type": "init", "model": ev.get("model"), "mcp_status": status, "tools": tools})
     elif t == "assistant":
         for b in ev["message"].get("content", []):
             if b.get("type") == "tool_use":
-                name = b["name"].removeprefix(PREFIX)
-                names[b["id"]] = name
-                out.append({"type": "tool_call", "id": b["id"], "name": name, "input": b.get("input", {})})
+                name, dept = _split(b["name"])
+                names[b["id"]] = (name, dept)
+                out.append({"type": "tool_call", "id": b["id"], "name": name, "department": dept,
+                            "input": b.get("input", {})})
             elif b.get("type") == "text" and b.get("text", "").strip():
                 out.append({"type": "text", "text": b["text"]})
     elif t == "user":
@@ -153,16 +168,17 @@ def _translate(ev: dict, names: dict) -> list[dict]:
             if b.get("type") == "tool_result":
                 payload = _parse_json(_tool_result_text(b.get("content")))
                 is_error = bool(b.get("is_error")) or (isinstance(payload, dict) and "error" in payload)
-                out.append({"type": "tool_result", "id": b.get("tool_use_id"),
-                            "name": names.get(b.get("tool_use_id")), "is_error": is_error, "result": payload})
+                name, dept = names.get(b.get("tool_use_id"), (None, None))
+                out.append({"type": "tool_result", "id": b.get("tool_use_id"), "name": name, "department": dept,
+                            "is_error": is_error, "result": payload})
     elif t == "result":
         out.append({"type": "done", "answer": ev.get("result", ""), "duration_ms": ev.get("duration_ms"),
                     "num_turns": ev.get("num_turns"), "is_error": ev.get("is_error", False)})
     return out
 
 
-async def ask(user_id: str, question: str, lang: str = "zh", variant: str = "semantic") -> dict:
-    """Collect a full run (used by the eval runner and the semantic experiment)."""
+async def ask(user_id: str, question: str, lang: str = "zh", variant: str = "guided") -> dict:
+    """Collect a full run (used by the eval runner and the before/after experiment)."""
     events = [e async for e in run_agent(user_id, question, lang, variant)]
     done = next((e for e in reversed(events) if e["type"] == "done"), {})
     return {"answer": done.get("answer", ""), "events": events,

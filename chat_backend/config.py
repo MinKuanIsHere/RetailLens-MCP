@@ -6,8 +6,6 @@ _PORTS = {"guided": {"ops": 8771, "sales": 8772, "fin": 8773},
 # One MCP server per department; override one with e.g. MCP_URL_GUIDED_FIN.
 MCP_URLS = {v: {d: os.environ.get(f"MCP_URL_{v.upper()}_{d.upper()}", f"http://localhost:{p}/mcp")
                 for d, p in ports.items()} for v, ports in _PORTS.items()}
-MCP_URL = MCP_URLS["guided"]["sales"]
-MCP_URL_BASELINE = MCP_URLS["baseline"]["sales"]
 CLAUDE_BIN = os.environ.get("CLAUDE_BIN", "claude")
 AGENT_TIMEOUT_SEC = int(os.environ.get("AGENT_TIMEOUT_SEC", 180))
 _LOGS = os.environ.get("AUDIT_LOG_DIR", os.path.join(os.path.dirname(__file__), "..", "logs"))

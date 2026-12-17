@@ -1,6 +1,7 @@
 const COMPARE = ["emp_n1", "mgr_n1n2", "rm_north", "acct_hq"];
 let accounts = [];
 let current = "mgr_n1n2";
+const DEPT_LABEL = { ops: "營運部", sales: "銷售部", fin: "財務部" };
 
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, cls, text) => {
@@ -75,7 +76,7 @@ function ask(pane, q) {
     const ev = JSON.parse(m.data);
     if (ev.type === "tool_call") {
       const box = el("div", "call pending");
-      box.append(el("div", "name", ev.name));
+      box.append(el("div", "name", ev.department ? `${DEPT_LABEL[ev.department] || ev.department} MCP · ${ev.name}` : ev.name));
       box.append(el("pre", "", "參數 " + JSON.stringify(ev.input, null, 1)));
       trace.append(box);
       calls[ev.id] = box;
