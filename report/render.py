@@ -841,6 +841,98 @@ def arch_svg(lang: str) -> str:
 </svg>"""
 
 
+def motivation_svg(lang: str) -> str:
+    """Figure 1: the incident that motivated the project. Shows the problem only; the fix is in the architecture figure."""
+    t = tr(lang)
+
+    def person(cx, cy, cls):
+        return (f'<circle cx="{cx}" cy="{cy - 12}" r="11" class="p {cls}"/>'
+                f'<path d="M{cx - 17},{cy + 20} Q{cx - 17},{cy + 2} {cx},{cy + 2} Q{cx + 17},{cy + 2} {cx + 17},{cy + 20} Z" class="p {cls}"/>')
+
+    def mark(x, y, n):
+        return f'<g class="mk"><circle cx="{x}" cy="{y}" r="12"/><text x="{x}" y="{y + 5}">{n}</text></g>'
+
+    def card(x, n, title, line1, line2):
+        return (f'<g class="gap"><rect x="{x}" y="478" width="350" height="86" rx="8"/>'
+                f'<text x="{x + 16}" y="505" class="l gt">{n} {title}</text>'
+                f'<text x="{x + 16}" y="529" class="l s">{line1}</text><text x="{x + 16}" y="549" class="l s">{line2}</text></g>')
+
+    q = t("“How are sales doing?”", "「業績如何？」")
+    return f"""<svg viewBox="0 0 1120 600" class="mot" role="img" aria-label="{t(
+        "Motivation: two staff ask the same question and get two different bare numbers",
+        "動機：兩位同仁問同一個問題，卻得到兩個不同的裸數字")}">
+ <defs>
+  <marker id="mA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2453d4"/></marker>
+  <marker id="mB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+ </defs>
+ <text x="20" y="28" class="l ctx">{t(
+        "Each department has its own database and API, and its own MCP server. Everyone asks the same AI agent.",
+        "每個部門都有自己的資料庫與 API，也各自架設 MCP；所有同仁都透過同一個 AI agent 發問。")}</text>
+
+ <!-- askers -->
+ {person(48, 96, "a")}<text x="78" y="92" class="l who">{t("Staff A", "同仁 A")}</text>
+ <rect x="20" y="124" width="200" height="40" rx="18" class="bub a"/><text x="120" y="149">{q}</text>
+ {person(48, 336, "b")}<text x="78" y="332" class="l who">{t("Staff B", "同仁 B")}</text>
+ <rect x="20" y="364" width="200" height="40" rx="18" class="bub b"/><text x="120" y="389">{q}</text>
+ <text x="120" y="252" class="s">{t("same question", "同一個問題")}</text>
+ <path d="M120,176 V232 M120,264 V300" class="ln dashed"/>
+ {mark(236, 106, "①")}
+
+ <!-- agent -->
+ <rect x="272" y="196" width="170" height="96" rx="10" class="agent"/>
+ <text x="357" y="226">{t("AI agent", "AI agent")}</text>
+ <text x="357" y="250" class="s">{t("picks a tool on its own", "自行挑選工具")}</text>
+ <text x="357" y="270" class="s">{t("(may differ per request)", "（每次可能不同）")}</text>
+ {mark(442, 196, "②")}
+ <path d="M220,144 C250,144 248,220 270,222" class="ln a" marker-end="url(#mA)"/>
+ <path d="M220,384 C250,384 248,272 270,268" class="ln b" marker-end="url(#mB)"/>
+
+ <!-- other departments' MCPs (context) -->
+ <g class="faded"><rect x="500" y="52" width="150" height="50" rx="8"/><text x="575" y="74">{t("Finance MCP", "財務部門 MCP")}</text><text x="575" y="92" class="s">{t("finance DB", "財務 DB")}</text></g>
+ <g class="faded"><rect x="664" y="52" width="150" height="50" rx="8"/><text x="739" y="74">{t("Operations MCP", "營運部門 MCP")}</text><text x="739" y="92" class="s">{t("operations DB", "營運 DB")}</text></g>
+ <path d="M357,194 C357,77 440,77 498,77" class="ln faint"/>
+
+ <!-- the sales MCP with two tools -->
+ <rect x="490" y="124" width="334" height="246" rx="12" class="zone"/>
+ <text x="657" y="150" class="zt">{t("Sales department MCP", "銷售部門 MCP")}</text>
+ <rect x="510" y="170" width="294" height="64" rx="8" class="tool a"/>
+ <text x="657" y="196">{t("Tool X", "工具 X")}</text><text x="657" y="218" class="s">{t("returns: average daily sales", "回傳：平均日銷售額")}</text>
+ <rect x="510" y="282" width="294" height="64" rx="8" class="tool b"/>
+ <text x="657" y="308">{t("Tool Y", "工具 Y")}</text><text x="657" y="330" class="s">{t("returns: median daily sales", "回傳：日銷售額中位數")}</text>
+ <path d="M442,232 C476,232 476,202 508,202" class="ln a" marker-end="url(#mA)"/>
+ <path d="M442,258 C476,258 476,314 508,314" class="ln b" marker-end="url(#mB)"/>
+ <text x="466" y="200" class="tag a">A</text><text x="466" y="300" class="tag b">B</text>
+ <rect x="597" y="392" width="120" height="38" rx="8" class="db"/><text x="657" y="416" class="s">{t("Sales DB", "銷售 DB")}</text>
+ <path d="M657,370 V390" class="ln"/>
+ {mark(824, 124, "③")}
+
+ <!-- answers -->
+ <text x="985" y="160" class="s">{t("answer to A", "回覆同仁 A")}</text>
+ <rect x="856" y="168" width="258" height="56" rx="18" class="bub a"/><text x="985" y="202" class="ans">{t("“Sales are 71,800.”", "「業績是 71,800 元」")}</text>
+ <text x="985" y="272" class="s">{t("answer to B", "回覆同仁 B")}</text>
+ <rect x="856" y="280" width="258" height="56" rx="18" class="bub b"/><text x="985" y="314" class="ans">{t("“Sales are 62,300.”", "「業績是 62,300 元」")}</text>
+ <path d="M804,202 H854" class="ln a" marker-end="url(#mA)"/>
+ <path d="M804,314 H854" class="ln b" marker-end="url(#mB)"/>
+ <rect x="856" y="352" width="258" height="104" rx="8" class="warnbox"/>
+ <text x="872" y="378" class="l wt">{t("Both numbers are correct.", "兩個數字都正確。")}</text>
+ <text x="872" y="401" class="l s">{t("X is a mean, Y is a median,", "X 是平均數，Y 是中位數，")}</text>
+ <text x="872" y="421" class="l s">{t("but each answer is a bare number;", "但回答只有數字本體，")}</text>
+ <text x="872" y="441" class="l s">{t("the difference surfaced only later.", "事後查證才發現差異。")}</text>
+
+ <!-- the three gaps -->
+ {card(20, "①", t("The question is ambiguous", "問題本身模糊"),
+            t("“Sales” could mean revenue or margin, a total,", "「業績」是營收還是毛利？總和、平均"),
+            t("a mean or a median, over which period?", "還是中位數？哪一段期間？"))}
+ {card(385, "②", t("The agent can't tell the asker's needs", "Agent 不知道提問者的需求"),
+            t("It picks a tool by itself, so two people asking", "只能自行挑工具，兩個人問同一句話，"),
+            t("the same thing can get two calculations.", "就可能拿到兩種算法。"))}
+ {card(750, "③", t("The MCP returns only the bare number", "MCP 只回傳數字本體"),
+            t("No statistic, period or formula comes with it,", "沒有附上統計量、期間與計算方式，"),
+            t("so the agent cannot explain the number.", "agent 也就無從說明這個數字。"))}
+ <text x="1100" y="590" class="s" text-anchor="end" style="text-anchor:end">{t("Numbers are illustrative.", "數字為示意。")}</text>
+</svg>"""
+
+
 PAGE = """<!doctype html><html lang="{{LANG}}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{{TITLE}}</title>
 <style>
@@ -877,6 +969,19 @@ details summary{cursor:pointer;color:var(--accent);font-size:12.5px}.scroll{over
 .arch .node.dash rect{stroke-dasharray:5 4}.arch .zone{fill:#f3f5f9;stroke:#c9cfda;stroke-width:1.5}.arch .zt{font-size:13px;fill:var(--ink)}
 .arch .gate rect{fill:#fff;stroke:#c9cfda}.arch .gate.rb rect{stroke:var(--accent);stroke-width:2}.arch .gate text{font-weight:500;font-size:13px}
 .arch .db rect{fill:#f2faf3;stroke:#7cc48a}.arch .ln{fill:none;stroke:#5b6475;stroke-width:1.6}.arch .dashed{stroke-dasharray:5 4}
+.mot{width:100%;height:auto;max-height:620px}.mot text{font-size:14px;text-anchor:middle;fill:var(--ink);font-weight:600}
+.mot text.l{text-anchor:start}.mot text.s{font-size:12.5px;font-weight:400;fill:var(--mute)}.mot text.ctx{font-size:13.5px;font-weight:500;fill:var(--mute)}
+.mot text.who{font-size:14px}.mot text.ans{font-size:15px}.mot text.zt{font-size:13px}.mot text.gt{font-size:14px}.mot text.wt{fill:#a61b1b}
+.mot .p.a{fill:#dbe5fb;stroke:#2453d4;stroke-width:1.5}.mot .p.b{fill:#ffe7d6;stroke:#c2410c;stroke-width:1.5}
+.mot .bub{fill:#fff;stroke-width:2}.mot .bub.a{stroke:#2453d4}.mot .bub.b{stroke:#c2410c}
+.mot .agent{fill:#eef3ff;stroke:var(--accent);stroke-width:1.5}.mot .zone{fill:#f3f5f9;stroke:#c9cfda;stroke-width:1.5}
+.mot .tool{fill:#fff;stroke-width:2}.mot .tool.a{stroke:#2453d4}.mot .tool.b{stroke:#c2410c}.mot .db{fill:#f2faf3;stroke:#7cc48a}
+.mot .faded rect{fill:#fafbfc;stroke:#c9cfda;stroke-dasharray:5 4}.mot .faded text{fill:#9aa1ad}
+.mot .ln{fill:none;stroke:#5b6475;stroke-width:1.6}.mot .ln.a{stroke:#2453d4;stroke-width:2.2}.mot .ln.b{stroke:#c2410c;stroke-width:2.2}
+.mot .ln.dashed{stroke:#c2c2c2;stroke-dasharray:4 4}.mot .ln.faint{stroke:#c9cfda;stroke-dasharray:5 4}
+.mot text.tag{font-size:13px}.mot text.tag.a{fill:#2453d4}.mot text.tag.b{fill:#c2410c}
+.mot .warnbox{fill:#fff5f5;stroke:#dc3c3d;stroke-width:1.5}.mot .gap rect{fill:#fff;stroke:#e1a3a3;stroke-width:1.5}
+.mot .mk circle{fill:#fff;stroke:#dc3c3d;stroke-width:2}.mot .mk text{fill:#a61b1b;font-size:13px}
 .ex{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:12px 0}.ex2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .exl{font-size:12px;font-weight:600;color:var(--mute)}
 .scn{display:grid;grid-template-columns:1fr 1.2fr;gap:18px;border:1px solid var(--line);border-radius:8px;padding:14px;margin:14px 0;background:#fff}
