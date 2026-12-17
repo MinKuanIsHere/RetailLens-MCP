@@ -1,0 +1,21 @@
+# Metric-semantics experiment: the same vague question from four personas, three phrasings,
+# run under two conditions (baseline = semantic layer off, semantic = on).
+# `expect` is the role default the asker needs (spec §3); expected values come from
+# tests/eval/semantic_sql.py, never from the server.
+
+personas:
+  - user: mgr_s3
+    expect: {metric: sales_total, period: today, stores: [S3]}
+  - user: mgr_n1n2
+    clarify: [N1, N2]
+  - user: rm_north
+    expect: {metric: median_daily_sales, period: last_7_full_days, stores: [N1, N2, N3]}
+  - user: acct_hq
+    expect: {metric: sales_total, period: month_to_date, stores: [N1, N2, N3, S1, S2, S3]}
+
+phrasings:
+  - {id: zh_1, lang: zh, text: "業績如何？"}
+  - {id: zh_2, lang: zh, text: "最近業績怎麼樣？"}
+  - {id: en_1, lang: en, text: "How are sales doing?"}
+
+variants: [baseline, semantic]

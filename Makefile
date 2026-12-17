@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 COMPOSE := docker compose
 
-.PHONY: venv up down reset test test-live eval report snapshots secrets-check demo logs
+.PHONY: venv up down reset test test-live eval experiment report snapshots secrets-check demo logs
 
 venv:
 	python3 -m venv .venv
@@ -30,6 +30,12 @@ test-live:
 # Layer 5: golden Q&A with Haiku via `claude -p` (subscription).
 eval:
 	$(PY) -m tests.eval.run_eval $(ARGS)
+
+# Before/after experiment for the metric-semantics layer (Haiku via `claude -p`; ~120 conversations at --runs 5).
+# live_writer is paused so today's expected values stay fixed.
+experiment:
+	$(COMPOSE) stop live_writer
+	$(PY) -m tests.eval.run_semantic_experiment $(ARGS); status=$$?; $(COMPOSE) up -d --no-deps live_writer; exit $$status
 
 # Bilingual HTML report built from real runs: pytest (JUnit), live permission cases, agent scenarios, eval history.
 report:
